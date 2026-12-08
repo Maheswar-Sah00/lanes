@@ -72,7 +72,7 @@ jobs:
           sed -n '/^diff --git/,$p' ../../evidence/two-agents-2026-12-09/lane-a-commit.txt | git apply -
           if grep -rn -w RouteSink --include=*.rs relate/relate-executor; then exit 1; fi
           cargo check -q -p relate-executor
-          echo '### With Lanes: the agent''s rebased commit compiles' >> "$GITHUB_STEP_SUMMARY"
+          echo "### With Lanes: the agent's rebased commit compiles" >> "$GITHUB_STEP_SUMMARY"
 
   live:
     runs-on: ubuntu-24.04
