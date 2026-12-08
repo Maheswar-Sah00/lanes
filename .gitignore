@@ -1,0 +1,10 @@
+.venv/
+.lanes/
+demo/
+bin/
+__pycache__/
+*.pyc
+*.auth-token
+research/*
+!research/prs.json
+!research/mine.py
