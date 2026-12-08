@@ -6,6 +6,8 @@
   lanes land LANE                the lane merged: release its claims and wake whoever waits on it
   lanes status                   lanes, claims, holds, as Relate sees them
   lanes bench                    replay Relate's real PR history (offline, deterministic)
+  lanes export                   write that replay into lanes.rl, a Relate file anyone can query
+  lanes demo                     play the RouteSink incident through the gate, no agent or API key
   lanes down                     stop both processes
 """
 from __future__ import annotations
@@ -147,6 +149,12 @@ def main() -> None:
         land(a[1])
     elif cmd == "status":
         status()
+    elif cmd == "export":
+        from lanes import export
+        export.main()
+    elif cmd == "demo":
+        from lanes import demo
+        demo.main()
     elif cmd == "bench":
         from lanes import bench
         bench.main()
