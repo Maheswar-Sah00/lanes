@@ -8,7 +8,7 @@ On 10 Nov 2026, two pull requests to Relate itself merged seven minutes apart:
 - [#150](https://github.com/relatedb/relate/pull/150) renamed `RouteSink` to `MatchedSink`.
 - [#132](https://github.com/relatedb/relate/pull/132) added code in `route.rs` that takes `&mut RouteSink`.
 
-They touched different lines, so git merged both without a conflict, and main stopped compiling until [#155](https://github.com/relatedb/relate/pull/155) fixed one line. The same thing happened twice more on 2 Dec ([#1095](https://github.com/relatedb/relate/pull/1095) with [#1100](https://github.com/relatedb/relate/pull/1100) and with [#1030](https://github.com/relatedb/relate/pull/1030)). By then main already had a merge-time compile check; it ran after the work was done.
+They touched different lines, so git merged both without a conflict, and main stopped compiling until [#155](https://github.com/relatedb/relate/pull/155) fixed one line. The same thing happened twice more on 2 Dec: [#1095](https://github.com/relatedb/relate/pull/1095) turned `common::plan` from a function into a module while [#1100](https://github.com/relatedb/relate/pull/1100) and [#1030](https://github.com/relatedb/relate/pull/1030) still called it (fixed by [#1140](https://github.com/relatedb/relate/pull/1140) and [#1179](https://github.com/relatedb/relate/pull/1179)). By then main already had a merge-time compile check; it ran after the work was done.
 
 This is what happens when several agents work on one repo at once. Each agent is right about its own branch; nobody knows what the other one is doing. Lanes puts that knowledge in one graph and checks every edit against it:
 

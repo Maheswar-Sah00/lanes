@@ -1,0 +1,99 @@
+name: verify
+
+# Every claim in the README, re-checked from scratch on a clean machine:
+#   replay   the numbers (980 PRs, 3 of 3 breaks, 1.2% vs 10.1%) recomputed from Relate's git history
+#   compile  a real `cargo check`: git's clean merge of #150 and #132 does not compile;
+#            the lane held by Lanes, after its rebase and rewrite, does
+#   live     the real `relate serve` 1.6.0 binary: claims, contention, hold/wait/land/refuse/deadlock
+
+on:
+  push:
+  pull_request:
+  workflow_dispatch:
+
+env:
+  BASE: 48da6dec2c      # main just before #132 and #150
+  PR_150: a873c3db      # renamed RouteSink to MatchedSink
+  PR_132: 08422a50      # added `&mut RouteSink` in route.rs
+  RELATE_SHA256: b4c5e0884d93d4ecc4af15e4e618dc3750814c7861f021aa60dcf13b7ff90c93  # relate-linux-amd64, v1.6.0
+
+jobs:
+  replay:
+    runs-on: ubuntu-24.04
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with: { python-version: "3.12" }
+      - run: pip install -r requirements.txt
+      - name: Clone relatedb/relate
+        run: git clone --quiet https://github.com/relatedb/relate demo/relate
+      - name: Footprints of the three real breaks
+        run: python checks/c3_footprints.py | tee c3.txt && grep -q "CHECK 3: 3/3" c3.txt
+      - name: Replay every merged PR
+        run: python lanes/cli.py bench
+      - name: README numbers match the replay and lanes.rl
+        run: python checks/c7_numbers.py >> "$GITHUB_STEP_SUMMARY"
+
+  compile:
+    runs-on: ubuntu-24.04
+    steps:
+      - uses: actions/checkout@v4
+      - name: Clone relatedb/relate
+        run: git clone --quiet https://github.com/relatedb/relate demo/relate
+      - uses: Swatinem/rust-cache@v2
+        with: { workspaces: demo/relate }
+      - name: Build the two branches exactly as the two PRs were
+        working-directory: demo/relate
+        run: |
+          git config user.name ci && git config user.email ci@lanes.invalid
+          git checkout -q -b pr-132 "$BASE" && git cherry-pick "$PR_132"
+          git checkout -q -b pr-150 "$BASE" && git cherry-pick "$PR_150"
+      - name: Each branch compiles on its own
+        working-directory: demo/relate
+        run: |
+          git checkout -q pr-132 && cargo check -q -p relate-executor
+          git checkout -q pr-150 && cargo check -q -p relate-executor
+      - name: Without Lanes, git merges them cleanly and main does not compile
+        working-directory: demo/relate
+        run: |
+          git checkout -q -b merged pr-150
+          git merge --no-edit pr-132                       # no conflict
+          if cargo check -q -p relate-executor 2> err.txt; then
+            echo "expected the clean merge to fail to compile"; exit 1
+          fi
+          grep -E "E0412|E0422|E0433" err.txt | head
+          grep -q "RouteSink" err.txt
+          { echo '### Without Lanes: clean merge, `cargo check` fails'; echo '```'; grep -B2 -A6 RouteSink err.txt | head -30; echo '```'; } >> "$GITHUB_STEP_SUMMARY"
+      - name: With Lanes, the held lane rebased and rewrote its method against MatchedSink, and it compiles
+        working-directory: demo/relate
+        run: |
+          git checkout -q -b with-lanes pr-150
+          sed -n '/^diff --git/,$p' ../../evidence/two-agents-2026-12-09/lane-a-commit.txt | git apply -
+          if grep -rn -w RouteSink --include=*.rs relate/relate-executor; then exit 1; fi
+          cargo check -q -p relate-executor
+          echo '### With Lanes: the agent''s rebased commit compiles' >> "$GITHUB_STEP_SUMMARY"
+
+  live:
+    runs-on: ubuntu-24.04
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with: { python-version: "3.12" }
+      - run: pip install -r requirements.txt
+      - name: Relate 1.6.0, the release binary, checksum pinned
+        env: { GH_TOKEN: "${{ github.token }}" }
+        run: |
+          mkdir -p bin
+          gh release download v1.6.0 -R relatedb/relate -p relate-linux-amd64 -O bin/relate
+          echo "$RELATE_SHA256  bin/relate" | sha256sum -c -
+          chmod +x bin/relate && bin/relate --version
+      - name: The demo, end to end (clones Relate, holds lane-a, waits, lands lane-b)
+        run: python lanes/demo.py --auto --no-browser | tee demo.txt && grep -q "HELD before it is written" demo.txt && grep -q "git rebase" demo.txt
+      - name: Two lanes racing for one claim
+        run: python checks/c1_claims.py | tee c1.txt && grep -q "CHECK 1: PASS" c1.txt
+      - name: Eight lanes, 100 races
+        run: python checks/c2_contention.py | tee -a "$GITHUB_STEP_SUMMARY" | grep -q "CHECK 2: PASS"
+      - name: Hold, wait, land, rebase; reverse; refuse; deadlock
+        run: python checks/c5_live.py | tee c5.txt && grep -q "CHECK 5: PASS" c5.txt
+      - if: always()
+        run: tail -50 .lanes/daemon.log .lanes/serve.log || true
