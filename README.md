@@ -1,0 +1,113 @@
+# Lanes
+
+Two coding agents, two branches, one clean git merge, and main no longer compiles. Lanes gives parallel agents one shared Relate graph and holds the edit that would break the other agent's work, before it is written.
+
+## Use case
+
+On 10 Nov 2026, two pull requests to Relate itself merged seven minutes apart:
+- [#150](https://github.com/relatedb/relate/pull/150) renamed `RouteSink` to `MatchedSink`.
+- [#132](https://github.com/relatedb/relate/pull/132) added code in `route.rs` that takes `&mut RouteSink`.
+
+They touched different lines, so git merged both without a conflict, and main stopped compiling until [#155](https://github.com/relatedb/relate/pull/155) fixed one line. The same thing happened twice more on 2 Dec ([#1095](https://github.com/relatedb/relate/pull/1095) with [#1100](https://github.com/relatedb/relate/pull/1100) and with [#1030](https://github.com/relatedb/relate/pull/1030)). By then main already had a merge-time compile check; it ran after the work was done.
+
+This is what happens when several agents work on one repo at once. Each agent is right about its own branch; nobody knows what the other one is doing. Lanes puts that knowledge in one graph and checks every edit against it:
+
+- **Lane-b renames `RouteSink`.** Lanes records it: lane-b `CHANGES` the definition.
+- **Lane-a's agent starts writing `&mut RouteSink`.** Before the edit is written, Lanes finds that lane-b changed it, and holds the edit.
+- **A person decides on the dashboard:** let it through, refuse, or wait until lane-b lands. On "wait", lane-a's agent pauses; when lane-b lands, it is told "`RouteSink` is now `MatchedSink`. Run `git rebase main`, then redo this edit."
+
+The relationships that matter are between lanes and code: which lane **changed** which definition (renamed, deleted, or changed its signature), which lane **started using** which definition, which lane is **waiting for** which. A conflict is a short path in that graph: `(lane-a)-[:USES]->(RouteSink)<-[:CHANGES]-(lane-b)`. A deadlock is a cycle: `(lane-a)-[:WAITS_FOR]->(lane-b)-[:WAITS_FOR]->(lane-a)`.
+
+### Results
+
+Replay of Relate's own history: 980 merged pull requests that change Rust code, 10,971 pairs that were open at the same time (`lanes bench`, offline, deterministic).
+
+| | Real breaks on main caught before the edit | Pairs interrupted |
+|---|---|---|
+| File locking (one lane per file) | not designed to catch them | 1,104 (10.1%) |
+| **Lanes** | **3 of 3** | **129 (1.2%)** |
+
+Lanes catches every real break and interrupts about 8 times less often than locking files.
+
+## How it uses Relate
+
+- **Mode: directory**, served by `relate serve`, for the live lane graph (`.lanes/store`). **Single file** for the replay (`lanes.rl`, committed).
+- **Why directory + serve:** several agent processes write to the graph at the same moment, and a Relate store has one writer. `relate serve` is that writer: every agent's hook talks to it over HTTP, and each agent can query it over MCP. The directory store also lets the dashboard read while lanes write.
+- **Why a single file for the replay:** it is the evidence. One 7 MB file you can open with the stock `relate` CLI, without running any Lanes code.
+- **What the graph models:**
+  - `(:Lane)` one agent's worktree; `(:Def)` a Rust definition (31,273 indexed at the base commit, module-qualified)
+  - `(:Lane)-[:CHANGES {kind: rename|delete|change, to}]->(:Def)` and `(:Lane)-[:USES]->(:Def)`
+  - `(:Claim {key})` with a uniqueness constraint: two lanes racing to change one definition cannot both win
+  - `(:Hold)` an edit waiting for a person, and `(:Lane)-[:WAITS_FOR]->(:Lane)` for deadlock detection
+  - in `lanes.rl`: `(:PR)`, `CHANGES`, `USES`, `OVERLAPS`, `COLLIDES`, and `(:Break)-[:FIXED_BY]->(:PR)` for the three real breaks
+
+### Why this only works on Relate
+
+- **Races are settled by Relate, not by us.** Two lanes claiming the same definition in explicit transactions: Relate commits one and refuses the other with `write-write conflict` (`checks/c1_claims.py`). 12 lanes claiming at once: exactly one winner.
+- **The gate is Cypher.** The exact queries the daemon runs are in [`rules/`](rules): [`collisions.cypher`](rules/collisions.cypher), [`deadlock.cypher`](rules/deadlock.cypher) (a variable-length `WAITS_FOR` path back to the lane), [`resolve.cypher`](rules/resolve.cypher).
+- **Embedded and served at once.** The replay is written by the embedded Python binding into a single file; the live graph is a directory store behind `relate serve` with HTTP, MCP and Bolt on one process. No database server to install.
+- **Agents can ask the graph themselves.** Each lane's `.mcp.json` points Claude Code at Relate's MCP surface (`read_cypher`, `get_schema`), so an agent can check "who changed what I am about to use?" before it starts.
+
+## Setup and run
+
+Prerequisites: Python 3.11+, git, and the Relate 1.6.0 binary in `bin/` ([releases](https://github.com/relatedb/relate/releases); on Windows `bin/relate.exe`).
+
+```bash
+git clone https://github.com/Maheswar-Sah00/lanes && cd lanes
+python -m venv .venv && .venv/bin/pip install -r requirements.txt   # Windows: .venv\Scripts\pip
+```
+
+### Verify in 60 seconds
+
+| What | Command | What you see |
+|---|---|---|
+| The evidence, no Lanes code | `relate -d lanes.rl "MATCH (a:PR)-[:IN]->(x:Break)<-[:IN]-(b:PR), (x)-[:FIXED_BY]->(f:PR) WHERE a.number < b.number RETURN a.number, b.number, x.key, f.number"` | the three real breaks and the PRs that fixed them |
+| The incident, without and with Lanes | `python lanes/cli.py demo --auto` | git merges #150 and #132 cleanly, leaving `route.rs:590` on a type that no longer exists; then the same two commits through Lanes: lane-a is held on exactly `route.rs` |
+| The dashboard | `python lanes/cli.py demo` | the same, with you deciding on http://127.0.0.1:7493 |
+| The replay numbers | `python lanes/cli.py bench` | 3 of 3 caught; 1.2% vs 10.1% interrupted |
+
+`lanes demo` clones relatedb/relate once (about 45 MB), starts `relate serve` and the Lanes daemon, and needs no agent or API key.
+
+### With real agents
+
+```bash
+python lanes/cli.py up                                   # relate serve (HTTP, MCP, Bolt) + Lanes daemon
+python lanes/cli.py init path/to/repo main lane-a lane-b  # one git worktree per lane, hooks and MCP wired in
+cd path/to/lane-a && claude                             # and in another terminal: cd path/to/lane-b && claude
+python lanes/cli.py land lane-b                          # after lane-b's branch is merged
+```
+
+`init` writes each worktree's `.claude/settings.json` (a `PreToolUse` hook on edits, a `PostToolUse` hook on edits and shell commands) and `.mcp.json`. Both are excluded from git.
+
+## Where the data lives
+
+- `lanes.rl`: the replay of Relate's history, a single-file Relate store, committed.
+- `.lanes/store/`: the live lane graph, a directory store created by `lanes up`. Open it in Neo4j Browser at `bolt://127.0.0.1:7687` (user `relate`, password in `.lanes/store.auth-token`) or with `relate -d .lanes/store`.
+- `data/relate-defs-48da6dec2c.json.gz`: Relate's 31,273 definitions at the demo's base commit, so `init` takes seconds.
+
+## How it decides
+
+1. **PreToolUse** (every `Edit`, `Write`, `MultiEdit` on a `.rs` file): tree-sitter-rust parses the file before and after the pending edit. New references are resolved to definitions in the graph (an exact path, or a bare name defined exactly once in the repo, so `new` and `len` never match). [`collisions.cypher`](rules/collisions.cypher) runs in both directions. If another lane is involved, the edit is held until a person decides; if holding it would close a `WAITS_FOR` cycle, it is refused at once as a deadlock.
+2. **PostToolUse** (edits and shell commands): the lane's whole footprint against where it branched off main is recomputed and replaced in one transaction, so a rename that moves a type to another file reads as a rename.
+3. **A lane lands:** its claims are released and waiting lanes are told to rebase. Its changes keep blocking any lane whose branch does not contain the landing commit yet.
+
+The hook itself is a small stdlib script that forwards to the daemon, so it starts in about 0.3 s; checks take 80 to 850 ms on Relate's real files.
+
+## Checks
+
+| Check | What it proves |
+|---|---|
+| `checks/c1_claims.py` | Relate refuses the second of two racing claims (`write-write conflict`) |
+| `checks/c3_footprints.py` | each of the three real breaks yields exactly one collision, on the definition that broke |
+| `checks/c5_live.py` | hold, wait then land then rebase, the reverse direction, and deadlock, through the real daemon |
+| `checks/c6_agents.py` | two real Claude Code agents: lane-a is held, waits, rebases, and the merged result has no dangling `RouteSink` |
+
+## Limits
+
+- Rust only, one language, by design. References are matched by name and path, not by full type resolution, so a bare name defined in more than one place is never matched; that is what keeps interruptions at 1.2%, and it can miss a break through such a name.
+- "Main would not compile" is shown by checking that the merged code uses a name no longer defined. A real `cargo check` of the merge is not run here.
+- Developed and tested on Windows 11 with Python 3.12 and Relate 1.6.0.
+
+## Built with
+
+Relate 1.6.0 (`relate serve`, the Python binding `relate-db`), tree-sitter-rust, Claude Code hooks. Relate is Apache-2.0; the demo clones it rather than copying its code.

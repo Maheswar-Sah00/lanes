@@ -1,0 +1,4 @@
+relate-db==1.6.0
+requests==2.34.2
+tree-sitter==0.27.0
+tree-sitter-rust==0.24.2
