@@ -97,6 +97,19 @@ def stale_lanes(root: Path) -> list[str]:
     return out
 
 
+def landing_problem(lane: str, cfg: dict) -> str | None:
+    """A lane may land only once its branch is in main and its worktree is clean."""
+    repo, main = cfg.get("repo"), cfg.get("main", "main")
+    if not repo:
+        return None
+    wt = Path(repo).parent / lane
+    if wt.exists() and _git(wt, "status", "--porcelain", "--untracked-files=no").stdout.strip():
+        return f"{lane} has uncommitted changes; commit them and merge {lane} into {main} first."
+    if _git(repo, "merge-base", "--is-ancestor", lane, main).returncode != 0:
+        return f"{lane} is not merged into {main} yet; merge it first, then land it."
+    return None
+
+
 def main_tip(cfg: dict) -> str:
     repo = cfg.get("repo")
     if not repo:
@@ -274,6 +287,10 @@ class Handler(BaseHTTPRequestHandler):
                 log("decide", id=body["id"], status=body["status"])
                 return self._send(200, {"ok": True})
             if self.path == "/api/land":
+                problem = landing_problem(body["lane"], config())
+                if problem:
+                    log("land-refused", lane=body["lane"], reason=problem)
+                    return self._send(409, {"error": problem})
                 graph.land(body["lane"], body.get("sha") or main_tip(config()))
                 log("land", lane=body["lane"])
                 return self._send(200, {"ok": True})

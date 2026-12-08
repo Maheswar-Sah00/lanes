@@ -89,3 +89,18 @@ def remove(lane, rel):
         f.unlink()
     call("/hook/post", {"session_id": lane, "cwd": str(DEMO / lane), "hook_event_name": "PostToolUse",
                         "tool_name": "Bash", "tool_input": {"command": f"git rm {rel}"}})
+
+
+def land(lane, main="lanes-main"):
+    """What a person does when a lane is done: commit it, merge it into main, then `lanes land`."""
+    import tempfile
+    ident = ["-c", "user.name=lanes-demo", "-c", "user.email=demo@lanes.invalid"]
+    wt = DEMO / lane
+    subprocess.run(["git", "-C", str(wt), "add", "-A", "relate"], check=True)
+    subprocess.run(["git", *ident, "-C", str(wt), "commit", "-q", "-m", f"{lane}: work"], capture_output=True)
+    with tempfile.TemporaryDirectory() as d:
+        m = Path(d) / "m"
+        subprocess.run(["git", "-C", str(DEMO / "relate"), "worktree", "add", "-q", str(m), main], check=True)
+        subprocess.run(["git", *ident, "-C", str(m), "merge", "-q", "--no-edit", lane], check=True, capture_output=True)
+        subprocess.run(["git", "-C", str(DEMO / "relate"), "worktree", "remove", "--force", str(m)], check=True)
+    return call("/api/land", {"lane": lane})

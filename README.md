@@ -43,7 +43,14 @@ Lanes catches every real break and interrupts about 8 times less often than lock
 
 ### Why this only works on Relate
 
-- **Races are settled by Relate, not by us.** Two lanes claiming the same definition in explicit transactions: Relate commits one and refuses the other with `write-write conflict` (`checks/c1_claims.py`). 12 lanes claiming at once: exactly one winner.
+- **Races are settled by Relate, not by us.** Two lanes claiming the same definition in explicit transactions: Relate commits one and refuses the other with `write-write conflict` (`checks/c1_claims.py`). Eight lanes racing for one definition, 100 times (`checks/c2_contention.py`):
+
+  | Claim method | Races where two lanes both thought they won |
+  |---|---|
+  | Check, then write (a JSON file, a lock folder, a plain key-value store) | 100 of 100 |
+  | Relate transaction with a uniqueness constraint | **0 of 100** |
+
+  Same result with no pause between the check and the write, and with a 2 ms pause.
 - **The gate is Cypher.** The exact queries the daemon runs are in [`rules/`](rules): [`collisions.cypher`](rules/collisions.cypher), [`deadlock.cypher`](rules/deadlock.cypher) (a variable-length `WAITS_FOR` path back to the lane), [`resolve.cypher`](rules/resolve.cypher).
 - **Embedded and served at once.** The replay is written by the embedded Python binding into a single file; the live graph is a directory store behind `relate serve` with HTTP, MCP and Bolt on one process. No database server to install.
 - **Agents can ask the graph themselves.** Each lane's `.mcp.json` points Claude Code at Relate's MCP surface (`read_cypher`, `get_schema`), so an agent can check "who changed what I am about to use?" before it starts.
@@ -98,6 +105,7 @@ The hook itself is a small stdlib script that forwards to the daemon, so it star
 | Check | What it proves |
 |---|---|
 | `checks/c1_claims.py` | Relate refuses the second of two racing claims (`write-write conflict`) |
+| `checks/c2_contention.py` | 8 lanes, 100 races: 0 double claims with Relate transactions, 100 without |
 | `checks/c3_footprints.py` | each of the three real breaks yields exactly one collision, on the definition that broke |
 | `checks/c5_live.py` | hold, wait then land then rebase, the reverse direction, and deadlock, through the real daemon |
 | `checks/c6_agents.py` | two real Claude Code agents: lane-a is held, waits, rebases, and the merged result has no dangling `RouteSink` |

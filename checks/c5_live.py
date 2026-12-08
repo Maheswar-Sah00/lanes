@@ -12,7 +12,7 @@ import time
 from pathlib import Path
 
 sys.path.insert(0, str(Path(__file__).resolve().parent.parent))
-from lanes.sim import DEMO, SINK, call, edit, reset, wait_hold  # noqa: E402
+from lanes.sim import DEMO, SINK, call, edit, land, reset, wait_hold  # noqa: E402
 
 ok = []
 reset()
@@ -30,7 +30,7 @@ print(f"B lane-a HELD: {h['reason']}")
 call("/api/decide", {"id": h["id"], "status": "wait"})
 time.sleep(1)
 assert t.is_alive(), "hook should still be holding"
-call("/api/land", {"lane": "lane-b"})
+land("lane-b")
 t.join()
 print(f"B after lane-b lands -> {res['d']}: {res['r']}")
 ok.append(res["d"] == "deny" and "rebase" in res["r"] and "MatchedSink" in res["r"])

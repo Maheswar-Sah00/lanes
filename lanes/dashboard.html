@@ -144,7 +144,11 @@ const seenHolds = new Set();
 let order = [];
 
 async function post(path, body) {
-  await fetch(path, { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify(body) });
+  const r = await fetch(path, { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify(body) });
+  if (!r.ok) {
+    const e = await r.json().catch(() => ({}));
+    $("#conn").textContent = e.error || "That did not work.";
+  }
   tick();
 }
 window.decide = (id, status) => post("/api/decide", { id, status });

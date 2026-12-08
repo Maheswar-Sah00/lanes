@@ -114,7 +114,7 @@ def main() -> None:
     cli.up()
     cfg = ROOT / ".lanes" / "config.json"
     if not cfg.exists() or not json.loads(cfg.read_text()).get("base", "").startswith(BASE):
-        cli.init(str(repo), BASE, ["lane-a", "lane-b"])
+        cli.init(str(repo), BASE, ["lane-a", "lane-b"], main="lanes-main")
     sim.reset()
     url = f"http://127.0.0.1:{cli.DAEMON}/"
     say(f"   Dashboard: {url}")
@@ -152,11 +152,11 @@ def main() -> None:
             sim.call("/api/decide", {"id": held["id"], "status": "wait"})
             say("     (auto) a person chose: wait until lane-b lands")
             time.sleep(2.5)
-            sim.call("/api/land", {"lane": "lane-b"})
-            say("     (auto) lane-b landed on main")
+            sim.land("lane-b")
+            say("     (auto) lane-b merged into lanes-main and landed")
         else:
             say("     Decide on the dashboard: Wait until lane-b lands, Let it through, or Refuse.")
-            say("     (After Wait, click 'Mark lane-b as landed'.)")
+            say("     (After Wait, run `python lanes/cli.py land lane-b` once lane-b is merged into lanes-main.)")
         t.join()
         say(f"\n   The agent in lane-a is told: {res['r']}", 0.4)
     if held is None:

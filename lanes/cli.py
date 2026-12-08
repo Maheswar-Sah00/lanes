@@ -77,12 +77,14 @@ def down() -> None:
     print("stopped")
 
 
-def init(repo: str, base: str, lanes: list[str]) -> None:
+def init(repo: str, base: str, lanes: list[str], main: str = "main") -> None:
     from lanes import graph
     from lanes.footprint import index_defs
     repo_p = Path(repo).resolve()
     sha = subprocess.run(["git", "-C", str(repo_p), "rev-parse", base], capture_output=True, text=True, check=True).stdout.strip()
     graph.ensure_schema()
+    if subprocess.run(["git", "-C", str(repo_p), "rev-parse", "--verify", "--quiet", main], capture_output=True).returncode:
+        subprocess.run(["git", "-C", str(repo_p), "branch", main, sha], check=True)
     t = time.time()
     cached = ROOT / "data" / f"relate-defs-{sha[:10]}.json.gz"
     if cached.exists():
@@ -92,7 +94,7 @@ def init(repo: str, base: str, lanes: list[str]) -> None:
         rows = index_defs(str(repo_p), sha)
     graph.load_index(rows)
     print(f"indexed {len(rows)} definitions at {sha[:10]} into Relate in {time.time() - t:.0f}s")
-    (STATE / "config.json").write_text(json.dumps({"repo": str(repo_p), "base": sha, "lanes": lanes}, indent=1))
+    (STATE / "config.json").write_text(json.dumps({"repo": str(repo_p), "base": sha, "lanes": lanes, "main": main}, indent=1))
     token = (STATE / "store.auth-token").read_text().strip()
     user_pass = token if ":" in token else f"relate:{token}"
     import base64
@@ -129,7 +131,11 @@ def init(repo: str, base: str, lanes: list[str]) -> None:
 
 def land(lane: str) -> None:
     from lanes import graph
+    from lanes.daemon import landing_problem
     cfg = json.loads((STATE / "config.json").read_text())
+    problem = landing_problem(lane, cfg)
+    if problem:
+        raise SystemExit(f"not landed: {problem}")
     sha = subprocess.run(["git", "-C", cfg["repo"], "rev-parse", cfg.get("main", "main")],
                          capture_output=True, text=True).stdout.strip()
     graph.land(lane, sha)
