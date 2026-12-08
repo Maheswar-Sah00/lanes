@@ -1,0 +1,255 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Lanes: Relate's history, replayed in your browser</title>
+<meta name="description" content="Three clean git merges broke Relate's main branch. Relate, running in this page, shows Lanes would have held each one before the edit.">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Barlow+Condensed:wght@500;600;700&family=Barlow:wght@400;500;600&family=JetBrains+Mono:wght@500&display=swap" rel="stylesheet">
+<style>
+  :root {
+    --panel: #2c3a41; --panel-deep: #233037; --rule: #41525a;
+    --track: #e9e4d6; --dim: #8fa0a6; --held: #e5483c; --wait: #f0a63a; --clear: #55b87d;
+    --sans: "Barlow", system-ui, sans-serif; --cond: "Barlow Condensed", "Arial Narrow", sans-serif;
+    --code: "JetBrains Mono", ui-monospace, Consolas, monospace;
+  }
+  * { box-sizing: border-box; }
+  body { margin: 0; background: var(--panel); color: var(--track); font: 400 17px/1.5 var(--sans); }
+  a { color: var(--track); text-underline-offset: 3px; }
+  a:focus-visible, button:focus-visible, select:focus-visible, textarea:focus-visible { outline: 3px solid var(--wait); outline-offset: 2px; }
+  code, .mono { font-family: var(--code); font-size: .92em; }
+  .wrap { max-width: 1180px; margin: 0 auto; padding: 0 32px; }
+  header { border-bottom: 1px solid var(--rule); }
+  header .wrap { display: flex; align-items: baseline; gap: 24px; padding-top: 22px; padding-bottom: 14px; flex-wrap: wrap; }
+  header h1 { font: 700 40px/1 var(--cond); margin: 0; }
+  header p { margin: 0; color: var(--dim); }
+  .status { margin-left: auto; display: flex; gap: 10px; align-items: center; color: var(--dim); font-size: 15px; }
+  .lamp { width: 11px; height: 11px; border-radius: 50%; background: var(--wait); box-shadow: 0 0 9px var(--wait); }
+  .lamp.on { background: var(--clear); box-shadow: 0 0 9px var(--clear); }
+  .lamp.off { background: var(--held); box-shadow: 0 0 9px var(--held); }
+
+  .lede { padding: 36px 0 8px; }
+  .lede h2 { font: 600 46px/1.05 var(--cond); margin: 0 0 14px; max-width: 22ch; }
+  .lede p { max-width: 68ch; margin: 0 0 10px; color: #cfd6d6; }
+
+  .picker { display: flex; gap: 14px; flex-wrap: wrap; padding: 22px 0 6px; align-items: stretch; }
+  .break {
+    text-align: left; background: var(--panel-deep); color: var(--track); border: 2px solid var(--rule);
+    padding: 14px 18px; cursor: pointer; font: inherit; border-radius: 3px; min-width: 250px; flex: 1;
+  }
+  .break b { display: block; font: 600 24px/1.1 var(--cond); }
+  .break span { color: var(--dim); font-size: 15px; }
+  .break[aria-pressed="true"] { border-color: var(--held); }
+  .others { display: flex; gap: 10px; align-items: center; color: var(--dim); font-size: 15px; padding: 6px 0 0; }
+  select { background: var(--panel-deep); color: var(--track); border: 1px solid var(--rule); padding: 6px 8px; font: 500 15px var(--sans); max-width: 520px; }
+
+  .stage { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); gap: 0; margin-top: 22px; border: 1px solid var(--rule); }
+  .side { padding: 20px 24px 24px; }
+  .side + .side { border-left: 1px solid var(--rule); }
+  .side h3 { font: 600 26px/1.1 var(--cond); margin: 0 0 4px; }
+  .side .sub { color: var(--dim); margin: 0 0 16px; font-size: 15px; }
+  .verdict { font: 600 30px/1.15 var(--cond); margin: 0 0 10px; }
+  .verdict.bad { color: var(--held); }
+  .verdict.good { color: var(--clear); }
+  .pr { margin: 0 0 8px; }
+  .pr a { font-weight: 600; }
+  svg { width: 100%; height: auto; display: block; margin: 8px 0 4px; }
+  .t-label { font: 600 22px var(--cond); fill: var(--track); }
+  .d-label { font: 500 15px var(--code); fill: var(--track); }
+  .d-kind { font: 500 13px var(--sans); fill: var(--dim); }
+  pre.q { background: var(--panel-deep); border-left: 4px solid var(--rule); padding: 12px 14px; overflow-x: auto; font: 500 13.5px/1.45 var(--code); margin: 12px 0 8px; white-space: pre-wrap; }
+  table { border-collapse: collapse; width: 100%; font-size: 15px; }
+  th, td { text-align: left; padding: 5px 10px 5px 0; border-bottom: 1px solid var(--rule); vertical-align: top; }
+  th { color: var(--dim); font-weight: 500; }
+
+  .console { margin: 34px 0 20px; }
+  .console h3 { font: 600 26px var(--cond); margin: 0 0 6px; }
+  .console p { color: var(--dim); margin: 0 0 10px; }
+  textarea { width: 100%; min-height: 90px; background: var(--panel-deep); color: var(--track); border: 1px solid var(--rule); padding: 12px; font: 500 14px/1.45 var(--code); }
+  .run { margin-top: 10px; font: 600 19px var(--cond); padding: 8px 18px; background: transparent; color: var(--clear); border: 2px solid var(--clear); border-radius: 3px; cursor: pointer; }
+  #out { margin-top: 12px; overflow-x: auto; }
+  .err { color: var(--held); }
+
+  footer { border-top: 1px solid var(--rule); background: var(--panel-deep); margin-top: 30px; }
+  footer .wrap { display: flex; gap: 44px; flex-wrap: wrap; align-items: baseline; padding-top: 18px; padding-bottom: 22px; }
+  .stat { font: 600 32px var(--cond); }
+  .stat span { font: 400 16px var(--sans); color: var(--dim); margin-left: 8px; }
+  footer .src { margin-left: auto; color: var(--dim); font-size: 15px; }
+  @media (max-width: 860px) {
+    .stage { grid-template-columns: 1fr; }
+    .side + .side { border-left: 0; border-top: 1px solid var(--rule); }
+    .lede h2 { font-size: 36px; }
+  }
+  code, .mono, pre, pre.q, textarea, .d-label, svg text { font-variant-ligatures: none; font-feature-settings: "liga" 0, "calt" 0; }
+</style>
+</head>
+<body>
+<header>
+  <div class="wrap">
+    <h1>Lanes</h1>
+    <p>Relate's own history, replayed in your browser.</p>
+    <div class="status"><span class="lamp" id="lamp"></span><span id="status">Loading Relate (WebAssembly, about 10 MB)</span></div>
+  </div>
+</header>
+
+<main class="wrap">
+  <section class="lede">
+    <h2>Git merged these pull requests cleanly. Relate's main branch stopped compiling three times.</h2>
+    <p>Each time, one PR renamed or reshaped a definition while another PR, open at the same time, started using the old one. The lines did not overlap, so git saw nothing wrong.</p>
+    <p>Relate is running in this page. It holds every PR pair Lanes would have stopped, and the gate's own Cypher runs here when you pick one.</p>
+  </section>
+
+  <section aria-label="Pick a merge that broke main">
+    <div class="picker" id="breaks"></div>
+    <div class="others"><label for="pairs">Or another pair Lanes would have held:</label><select id="pairs"><option value="">Loading</option></select></div>
+  </section>
+
+  <section class="stage" aria-live="polite">
+    <div class="side">
+      <h3>With git alone</h3>
+      <p class="sub">Each branch is correct on its own.</p>
+      <div id="git"></div>
+    </div>
+    <div class="side">
+      <h3>With Lanes</h3>
+      <p class="sub">The gate's query, run by Relate in this page.</p>
+      <div id="lanes"></div>
+    </div>
+  </section>
+
+  <section class="console">
+    <h3>Ask the graph yourself</h3>
+    <p>Labels: <code>PR</code>, <code>Def</code>, <code>Break</code>. Relationships: <code>CHANGES</code>, <code>USES</code>, <code>COLLIDES</code>, <code>IN</code>, <code>FIXED_BY</code>.</p>
+    <textarea id="cypher" spellcheck="false" aria-label="Cypher query">MATCH (d:Def)<-[c:CHANGES]-(p:PR)
+WITH d, count(p) AS changed_by
+MATCH (d)<-[:USES]-(u:PR)
+RETURN d.key AS definition, changed_by, count(u) AS used_by
+ORDER BY changed_by + used_by DESC LIMIT 8</textarea>
+    <button class="run" id="runq">Run query</button>
+    <div id="out"></div>
+  </section>
+</main>
+
+<footer>
+  <div class="wrap">
+    <div class="stat" id="s1">3 of 3<span>real breaks held before the edit</span></div>
+    <div class="stat" id="s2">1.2%<span>of overlapping PR pairs interrupted, against 10.1% for file locks</span></div>
+    <div class="src"><a href="https://github.com/Maheswar-Sah00/lanes">Source and full replay (lanes.rl)</a></div>
+  </div>
+</footer>
+
+<script type="module">
+const $ = (s) => document.querySelector(s);
+const esc = (s) => String(s ?? "").replace(/[&<>"']/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c]));
+const short = (k) => String(k || "").split("::").pop();
+const pr = (n) => `<a href="https://github.com/relatedb/relate/pull/${n}" target="_blank" rel="noopener">#${n}</a>`;
+let db, data, titles = {};
+
+const GATE = `MATCH (x:PR {number: $a})-[c:CHANGES]->(d:Def)<-[u:USES]-(y:PR {number: $b})
+RETURN x.number AS changed_in, d.key AS definition, c.kind AS change, c.to AS renamed_to, y.number AS used_in
+UNION
+MATCH (y:PR {number: $b})-[c:CHANGES]->(d:Def)<-[u:USES]-(x:PR {number: $a})
+RETURN y.number AS changed_in, d.key AS definition, c.kind AS change, c.to AS renamed_to, x.number AS used_in`;
+
+function q(cypher, params) {
+  const res = JSON.parse(db.execute(cypher, params ? JSON.stringify(params) : null));
+  if (res.error) throw new Error(res.error);
+  return res.rows || [];
+}
+
+async function boot() {
+  try {
+    const [{ default: init, RelateDb }, resp] = await Promise.all([
+      import("https://cdn.jsdelivr.net/npm/@relate/relate-wasm@1.6.0/relate.js"),
+      fetch("replay.json"),
+    ]);
+    data = await resp.json();
+    await init();
+    db = new RelateDb();
+    q("UNWIND $rows AS r CREATE (:PR {number: r.n, title: r.title, created: r.created, merged: r.merged})", { rows: data.prs });
+    q("UNWIND $rows AS r MERGE (:Def {key: r.key})", { rows: [...data.changes, ...data.uses] });
+    q("UNWIND $rows AS r MATCH (p:PR {number: r.n}), (d:Def {key: r.key}) CREATE (p)-[:CHANGES {kind: r.kind, to: r.to, file: r.file}]->(d)", { rows: data.changes });
+    q("UNWIND $rows AS r MATCH (p:PR {number: r.n}), (d:Def {key: r.key}) CREATE (p)-[:USES {file: r.file}]->(d)", { rows: data.uses });
+    q("UNWIND $rows AS r MATCH (a:PR {number: r.a}), (b:PR {number: r.b}) CREATE (a)-[:COLLIDES {key: r.key, real: r.real}]->(b)", { rows: data.collides });
+    q("UNWIND $rows AS r MATCH (a:PR {number: r.a}), (b:PR {number: r.b}) MERGE (f:PR {number: r.fix}) CREATE (a)-[:IN]->(x:Break {key: r.key, error: r.error})<-[:IN]-(b), (x)-[:FIXED_BY]->(f)", { rows: data.breaks });
+    const [{ n }] = q("MATCH (x) RETURN count(x) AS n");
+    const [{ r }] = q("MATCH ()-[e]->() RETURN count(e) AS r");
+    data.prs.forEach((p) => (titles[p.n] = p.title.replace(/\s*\(#\d+\)\s*$/, "")));
+    $("#lamp").classList.add("on");
+    $("#status").textContent = `Relate is running in this page: ${n} nodes, ${r} relationships`;
+    const s = data.stats;
+    $("#s2").innerHTML = `${(100 * s.lanes / s.pairs).toFixed(1)}%<span>of ${s.pairs.toLocaleString()} overlapping PR pairs interrupted, against ${(100 * s.file_lock / s.pairs).toFixed(1)}% for file locks</span>`;
+    $("#s1").innerHTML = `${s.caught} of ${s.breaks}<span>real breaks held before the edit, replaying ${s.prs} PRs</span>`;
+    renderPicker();
+    const pick = new URLSearchParams(location.search).get("pair");
+    if (pick) { const [a, b] = pick.split(",").map(Number); show(a, b); } else show(data.breaks[0].a, data.breaks[0].b);
+  } catch (e) {
+    $("#lamp").classList.add("off");
+    $("#status").textContent = `Relate did not load: ${e.message}`;
+  }
+}
+
+function renderPicker() {
+  $("#breaks").innerHTML = data.breaks.map((b) => `<button class="break" data-a="${b.a}" data-b="${b.b}" aria-pressed="false">
+      <b>#${b.a} and #${b.b}</b><span><code>${esc(short(b.key))}</code>, fixed by #${b.fix}</span></button>`).join("");
+  $("#breaks").querySelectorAll("button").forEach((btn) => btn.addEventListener("click", () => show(+btn.dataset.a, +btn.dataset.b)));
+  const pairs = q("MATCH (a:PR)-[c:COLLIDES]->(b:PR) WHERE NOT c.real RETURN a.number AS a, b.number AS b, collect(c.key) AS keys ORDER BY a, b");
+  $("#pairs").innerHTML = `<option value="">${pairs.length} more pairs</option>` +
+    pairs.map((p) => `<option value="${p.a},${p.b}">#${p.a} and #${p.b}: ${esc(p.keys.map(short).join(", "))}</option>`).join("");
+  $("#pairs").addEventListener("change", (e) => { if (e.target.value) { const [a, b] = e.target.value.split(","); show(+a, +b); } });
+}
+
+function diagram(rows, a, b) {
+  const hit = rows[0];
+  const changer = hit.changed_in, user = hit.used_in;
+  const name = short(hit.definition);
+  const what = hit.change === "rename" ? `renamed to ${short(hit.renamed_to)}` : hit.change === "delete" ? "deleted" : "signature changed";
+  return `<svg viewBox="0 0 560 200" role="img" aria-label="#${changer} changes ${esc(name)} while #${user} starts using it">
+    <text class="t-label" x="70" y="62" text-anchor="end">#${changer}</text>
+    <line x1="86" y1="55" x2="540" y2="55" stroke="var(--track)" stroke-width="6" stroke-linecap="round"/>
+    <rect x="287" y="42" width="26" height="26" fill="var(--panel)" stroke="var(--wait)" stroke-width="4"/>
+    <text class="d-label" x="324" y="40">${esc(name)}</text><text class="d-kind" x="324" y="84">${esc(what)}</text>
+    <text class="t-label" x="70" y="157" text-anchor="end">#${user}</text>
+    <line x1="86" y1="150" x2="540" y2="150" stroke="var(--track)" stroke-width="6" stroke-linecap="round"/>
+    <circle cx="300" cy="150" r="11" fill="var(--track)"/>
+    <text class="d-label" x="324" y="136">${esc(name)}</text><text class="d-kind" x="324" y="180">starts using</text>
+    <line x1="300" y1="55" x2="300" y2="150" stroke="var(--held)" stroke-width="4" stroke-dasharray="8 6"/>
+    <circle cx="300" cy="102" r="14" fill="var(--held)" style="filter: drop-shadow(0 0 9px var(--held))"/>
+  </svg>`;
+}
+
+function show(a, b) {
+  document.querySelectorAll(".break").forEach((x) => x.setAttribute("aria-pressed", String(+x.dataset.a === a && +x.dataset.b === b)));
+  const brk = q("MATCH (x:PR {number: $a})-[:IN]->(k:Break)<-[:IN]-(y:PR {number: $b}), (k)-[:FIXED_BY]->(f:PR) RETURN k.key AS key, k.error AS error, f.number AS fix", { a, b })[0];
+  $("#git").innerHTML = `
+    <p class="pr">${pr(a)} ${esc(titles[a] || "")}</p>
+    <p class="pr">${pr(b)} ${esc(titles[b] || "")}</p>
+    <p class="verdict ${brk ? "bad" : ""}">${brk ? "Clean merge. Main stopped compiling." : "Both merged."}</p>
+    <p>${brk ? `${esc(brk.error)}. ${pr(brk.fix)} had to repair main.` : "Git saw no overlapping lines. Main did not record a break here, but one PR was built against a definition the other changed."}</p>`;
+  let rows = [];
+  try { rows = q(GATE, { a, b }); } catch (e) { $("#lanes").innerHTML = `<p class="err">${esc(e.message)}</p>`; return; }
+  $("#lanes").innerHTML = rows.length ? `
+    <p class="verdict bad">Held before the edit.</p>
+    ${diagram(rows, a, b)}
+    <table><thead><tr><th>Changed in</th><th>Definition</th><th>Change</th><th>Used in</th></tr></thead><tbody>
+    ${rows.map((r) => `<tr><td>#${r.changed_in}</td><td><code>${esc(r.definition)}</code></td><td>${esc(r.change === "rename" ? "renamed to " + short(r.renamed_to) : r.change === "delete" ? "deleted" : "signature changed")}</td><td>#${r.used_in}</td></tr>`).join("")}
+    </tbody></table>
+    <pre class="q">${esc(GATE)}</pre>` : `<p class="verdict good">No conflict found.</p><pre class="q">${esc(GATE)}</pre>`;
+}
+
+$("#runq").addEventListener("click", () => {
+  try {
+    const rows = q($("#cypher").value);
+    if (!rows.length) { $("#out").innerHTML = "<p>No rows.</p>"; return; }
+    const cols = Object.keys(rows[0]);
+    $("#out").innerHTML = `<table><thead><tr>${cols.map((c) => `<th>${esc(c)}</th>`).join("")}</tr></thead><tbody>${
+      rows.map((r) => `<tr>${cols.map((c) => `<td>${esc(typeof r[c] === "object" ? JSON.stringify(r[c]) : r[c])}</td>`).join("")}</tr>`).join("")}</tbody></table>`;
+  } catch (e) { $("#out").innerHTML = `<p class="err">${esc(e.message)}</p>`; }
+});
+
+boot();
+</script>
+</body>
+</html>

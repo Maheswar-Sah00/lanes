@@ -72,6 +72,7 @@ python -m venv .venv && .venv/bin/pip install -r requirements.txt   # Windows: .
 | The incident, without and with Lanes | `python lanes/cli.py demo --auto` | git merges #150 and #132 cleanly, leaving `route.rs:590` on a type that no longer exists; then the same two commits through Lanes: lane-a is held on exactly `route.rs` |
 | The dashboard | `python lanes/cli.py demo` | the same, with you deciding on http://127.0.0.1:7493 |
 | The replay numbers | `python lanes/cli.py bench` | 3 of 3 caught; 1.2% vs 10.1% interrupted |
+| The replay in a browser, nothing installed | open https://maheswar-sah00.github.io/lanes/web/ (or `python -m http.server -d web` and open http://127.0.0.1:8000) | Relate running in the page (WebAssembly) runs the gate's Cypher on each real break and on the 126 other pairs Lanes would have held |
 
 `lanes demo` clones relatedb/relate once (about 45 MB), starts `relate serve` and the Lanes daemon, and needs no agent or API key.
 
@@ -90,6 +91,7 @@ python lanes/cli.py land lane-b                          # after lane-b's branch
 
 - `lanes.rl`: the replay of Relate's history, a single-file Relate store, committed.
 - `.lanes/store/`: the live lane graph, a directory store created by `lanes up`. Open it in Neo4j Browser at `bolt://127.0.0.1:7687` (user `relate`, password in `.lanes/store.auth-token`) or with `relate -d .lanes/store`.
+- `web/replay.json`: the part of `lanes.rl` the browser replay loads into Relate's WebAssembly build (`python lanes/web_export.py` rewrites it).
 - `data/relate-defs-48da6dec2c.json.gz`: Relate's 31,273 definitions at the demo's base commit, so `init` takes seconds.
 
 ## How it decides
