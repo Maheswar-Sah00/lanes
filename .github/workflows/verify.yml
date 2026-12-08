@@ -28,7 +28,8 @@ jobs:
       - name: Clone relatedb/relate
         run: git clone --quiet https://github.com/relatedb/relate demo/relate
       - name: Footprints of the three real breaks
-        run: python checks/c3_footprints.py | tee c3.txt && grep -q "CHECK 3: 3/3" c3.txt
+        run: |
+          python checks/c3_footprints.py | tee c3.txt && grep -q "CHECK 3: 3/3" c3.txt
       - name: Replay every merged PR
         run: python lanes/cli.py bench
       - name: README numbers match the replay and lanes.rl
@@ -90,10 +91,13 @@ jobs:
       - name: The demo, end to end (clones Relate, holds lane-a, waits, lands lane-b)
         run: python lanes/demo.py --auto --no-browser | tee demo.txt && grep -q "HELD before it is written" demo.txt && grep -q "git rebase" demo.txt
       - name: Two lanes racing for one claim
-        run: python checks/c1_claims.py | tee c1.txt && grep -q "CHECK 1: PASS" c1.txt
+        run: |
+          python checks/c1_claims.py | tee c1.txt && grep -q "CHECK 1: PASS" c1.txt
       - name: Eight lanes, 100 races
-        run: python checks/c2_contention.py | tee -a "$GITHUB_STEP_SUMMARY" | grep -q "CHECK 2: PASS"
+        run: |
+          python checks/c2_contention.py | tee -a "$GITHUB_STEP_SUMMARY" | grep -q "CHECK 2: PASS"
       - name: Hold, wait, land, rebase; reverse; refuse; deadlock
-        run: python checks/c5_live.py | tee c5.txt && grep -q "CHECK 5: PASS" c5.txt
+        run: |
+          python checks/c5_live.py | tee c5.txt && grep -q "CHECK 5: PASS" c5.txt
       - if: always()
         run: tail -50 .lanes/daemon.log .lanes/serve.log || true
