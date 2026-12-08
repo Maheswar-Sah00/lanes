@@ -1,5 +1,7 @@
 # Lanes
 
+[![verify](https://github.com/Maheswar-Sah00/lanes/actions/workflows/verify.yml/badge.svg)](https://github.com/Maheswar-Sah00/lanes/actions/workflows/verify.yml) · [Try the replay in your browser](https://maheswar-sah00.github.io/lanes/web/)
+
 Two coding agents, two branches, one clean git merge, and main no longer compiles. Lanes gives parallel agents one shared Relate graph and holds the edit that would break the other agent's work, before it is written.
 
 ## Use case
