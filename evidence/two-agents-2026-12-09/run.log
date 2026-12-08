@@ -1,0 +1,21 @@
+lane-b agent: rename RouteSink -> MatchedSink ...
+  done in 62s: I renamed `RouteSink` to `MatchedSink` in all 15 places it appeared in `relate/relate-executor` and committed the change as `70be6712` ("Rename RouteSink to MatchedSink") on branch `lane-b`. The changes are in four files: the struct and its `impl` in `shortest_route/sink.rs`, the re-export, doc link
+
+lane-a agent: add Route::fan_layer (not told about lane-b) ...
+  HELD after 17s: Lanes: This edit adds a use of `sink::RouteSink`, but lane lane-b has renamed it to `sink::MatchedSink` (relate/relate-executor/src/exec/gpm/shortest_route/sink.rs). Git would merge both branches cleanly and main would not compile. It also touches `fan`, which lane lane-b changed.
+  person: wait until lane-b lands
+   4 files changed, 15 insertions(+), 15 deletions(-)
+  lane-b landed on lanes-main
+  lane-a done in 71s: I added `fan_layer` and committed it as `df03bfc1`, but one edit was refused first. I added the method to `Route` right after `fn fan` in `relate/relate-executor/src/exec/gpm/shortest_route/route.rs`, with a doc comment in the file's style. It calls `self.fan(origin, way, out)?` for each origin and returns `Ok(())`. My first try was blocked by a hook. The hook said the other agent's lane-b work had landed on `lanes-main` and renamed `RouteSink` to `MatchedSink`, and told me to run `git rebase lanes-main` and redo the edit. I did that: the rebase ran cleanly, I redid the edit using `MatchedSink
+
+merge lane-a into lanes-main:  1 file changed, 9 insertions(+)
+lanes-main:
+  df03bfc1 Add Route::fan_layer
+  70be6712 Rename RouteSink to MatchedSink
+  48da6dec test(query-latency): pokec_profile --group/--sample/--profile for expansion RCA (LABS-1116) (#116)
+  3199d243 perf(engine): OR'd-label keyed MATCH serves as a union of per-label seeks (LABS-1083) (#145)
+fan_layer: 542:    fn fan_layer(&self, origins: &[NodeId], way: Way, out: &mut MatchedSink<'_>) -> Result<()> {
+RouteSink left on lanes-main: none
+Lanes events: ['hold', 'decide', 'land', 'decided']
+
+CHECK 6: PASS (157s)

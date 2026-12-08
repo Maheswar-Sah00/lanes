@@ -28,20 +28,22 @@ COMMON = ("You are one of two coding agents working on this Rust repo at the sam
           "current directory (no `cd`). If a tool call is refused, follow the instructions in the refusal. ")
 TASK_B = (COMMON + "Your task: rename the struct `RouteSink` to `MatchedSink` everywhere in relate/relate-executor "
           "(its definition in relate/relate-executor/src/exec/gpm/shortest_route/sink.rs and every use). Use Grep "
-          "and the Edit tool. When done, commit with: git -c user.name=lane-b-agent -c user.email=lane-b@lanes.invalid "
-          "commit -am 'Rename RouteSink to MatchedSink'. Reply with a one-paragraph summary.")
+          "and the Edit tool. When done, commit with: git commit -am 'Rename RouteSink to MatchedSink'. Reply with a one-paragraph summary.")
 TASK_A = (COMMON + "Your task: in relate/relate-executor/src/exec/gpm/shortest_route/route.rs, add a small helper "
           "method to the existing impl block of Route, right after `fn fan`: `fn fan_layer(&self, origins: &[NodeId], "
           "way: Way, out: &mut RouteSink<'_>) -> Result<()>` that calls `self.fan(origin, way, out)?` for each origin "
-          "and returns Ok(()). Read the file first to match its style. When done, commit with: git -c "
-          "user.name=lane-a-agent -c user.email=lane-a@lanes.invalid commit -am 'Add Route::fan_layer'. Reply with "
+          "and returns Ok(()). Read the file first to match its style. When done, commit with: "
+          "git commit -am 'Add Route::fan_layer'. Reply with "
           "a one-paragraph summary that says whether anything was refused and what you did about it.")
 
 
 def agent(lane: str, task: str) -> subprocess.Popen:
     f = open(OUT / f"{lane}.txt", "w", encoding="utf-8")
+    import os
+    env = {**os.environ, "GIT_AUTHOR_NAME": f"{lane}-agent", "GIT_AUTHOR_EMAIL": f"{lane}@lanes.invalid",
+           "GIT_COMMITTER_NAME": f"{lane}-agent", "GIT_COMMITTER_EMAIL": f"{lane}@lanes.invalid"}
     return subprocess.Popen(["claude", "-p", task, "--model", "sonnet", "--allowedTools", TOOLS],
-                            cwd=DEMO / lane, stdout=f, stderr=subprocess.STDOUT)
+                            cwd=DEMO / lane, stdout=f, stderr=subprocess.STDOUT, env=env)
 
 
 def merge_into_main(branch: str) -> str:
@@ -80,8 +82,12 @@ def main() -> None:
     sim.call("/api/decide", {"id": hold["id"], "status": "wait"})
     print("  person: wait until lane-b lands", flush=True)
     time.sleep(3)
-    print("  " + merge_into_main("lane-b").strip().splitlines()[-1], flush=True)
-    sim.call("/api/land", {"lane": "lane-b"})
+    print("  " + (merge_into_main("lane-b").strip().splitlines() or ["merged"])[-1], flush=True)
+    r = sim.call("/api/land", {"lane": "lane-b"})
+    if r.get("error"):
+        print("  LAND REFUSED:", r["error"])
+        a.kill()
+        return
     print("  lane-b landed on lanes-main", flush=True)
     a.wait(timeout=900)
     print(f"  lane-a done in {time.time() - t1:.0f}s:", (OUT / "lane-a.txt").read_text(encoding="utf-8").strip()[:600], flush=True)

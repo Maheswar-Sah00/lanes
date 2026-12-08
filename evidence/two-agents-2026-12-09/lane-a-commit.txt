@@ -1,0 +1,30 @@
+df03bfc1 lane-a-agent Add Route::fan_layer
+
+ relate/relate-executor/src/exec/gpm/shortest_route/route.rs | 9 +++++++++
+ 1 file changed, 9 insertions(+)
+commit df03bfc1807c5206c5859c9425491dfe66ea5bc1
+Author: lane-a-agent <lane-a@lanes.invalid>
+Date:   Wed Dec 9 01:23:28 2026 +0530
+
+    Add Route::fan_layer
+
+diff --git a/relate/relate-executor/src/exec/gpm/shortest_route/route.rs b/relate/relate-executor/src/exec/gpm/shortest_route/route.rs
+index 30005b0b..69858cb3 100644
+--- a/relate/relate-executor/src/exec/gpm/shortest_route/route.rs
++++ b/relate/relate-executor/src/exec/gpm/shortest_route/route.rs
+@@ -537,6 +537,15 @@ impl<'a> Route<'a> {
+         Ok(())
+     }
+ 
++    /// One fan search per origin, along `way`: every origin's partitions
++    /// are pushed into `out` before the next origin's search runs.
++    fn fan_layer(&self, origins: &[NodeId], way: Way, out: &mut MatchedSink<'_>) -> Result<()> {
++        for &origin in origins {
++            self.fan(origin, way, out)?;
++        }
++        Ok(())
++    }
++
+     /// The partition of `far`, a node a fan search reached from `origin`:
+     /// the start row (the forward fan's one bound origin row, or the
+     /// reached node's own binding for a backward fan), then the trails the

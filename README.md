@@ -108,7 +108,7 @@ The hook itself is a small stdlib script that forwards to the daemon, so it star
 | `checks/c2_contention.py` | 8 lanes, 100 races: 0 double claims with Relate transactions, 100 without |
 | `checks/c3_footprints.py` | each of the three real breaks yields exactly one collision, on the definition that broke |
 | `checks/c5_live.py` | hold, wait then land then rebase, the reverse direction, and deadlock, through the real daemon |
-| `checks/c6_agents.py` | two real Claude Code agents: lane-a is held, waits, rebases, and the merged result has no dangling `RouteSink` |
+| `checks/c6_agents.py` | two real Claude Code agents (transcripts in [`evidence/two-agents-2026-12-09`](evidence/two-agents-2026-12-09)): lane-b renames `RouteSink`; lane-a, told nothing, is held before its first edit, waits, is told to rebase, rebases, and rewrites its method against `MatchedSink`. The merged result has no `RouteSink` left. 157 s end to end. |
 
 ## Limits
 
