@@ -119,9 +119,10 @@ def resolve(refs: list[str]) -> list[str]:
     return [r["key"] for r in rows]
 
 
-def conflicts_for(lane: str, use_keys: list[str], change_keys: list[str]) -> list[dict]:
-    """Both directions: I use what you changed; I change what you use (or also change)."""
-    return db.run(rule("collisions"), lane=lane, uses=use_keys, changes=change_keys)
+def conflicts_for(lane: str, use_keys: list[str], change_keys: list[str], stale: list[str] = ()) -> list[dict]:
+    """Both directions: I use what you changed; I change what you use (or also change).
+    `stale`: landed lanes whose commits this lane does not contain yet."""
+    return db.run(rule("collisions"), lane=lane, uses=use_keys, changes=change_keys, stale=list(stale))
 
 
 def claim(lane: str, keys: list[str]) -> dict[str, str]:
@@ -177,13 +178,17 @@ def decide(hid: str, status: str) -> None:
         db.run("MATCH ()-[w:WAITS_FOR {hold:$id}]->() DELETE w", id=hid)
 
 
-def land(lane: str) -> None:
-    """The lane merged: it no longer blocks anyone. Holds waiting on it are released."""
-    db.run("MATCH (l:Lane {name:$l}) SET l.status='landed', l.landed=timestamp()", l=lane)
+def land(lane: str, sha: str = "") -> None:
+    """The lane merged at commit `sha`. Its changes stay in the graph: a lane whose branch does
+    not contain `sha` yet still conflicts with them until it rebases. Claims and holds are released."""
+    db.run("MATCH (l:Lane {name:$l}) SET l.status='landed', l.landed=timestamp(), l.landed_sha=$s", l=lane, s=sha)
     db.run("MATCH (c:Claim {lane:$l}) DELETE c", l=lane)
-    db.run("MATCH (:Lane {name:$l})-[r:CHANGES|USES]->() DELETE r", l=lane)
     db.run("MATCH (h:Hold {other:$l}) WHERE h.status IN ['waiting', 'wait'] SET h.status='landed', h.decided=timestamp()", l=lane)
     db.run("MATCH ()-[w:WAITS_FOR]->(:Lane {name:$l}) DELETE w", l=lane)
+
+
+def landed_lanes() -> list[dict]:
+    return db.run("MATCH (l:Lane {status:'landed'}) RETURN l.name AS name, l.landed_sha AS sha")
 
 
 def state() -> dict:

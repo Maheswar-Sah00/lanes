@@ -8,6 +8,7 @@ import time
 from pathlib import Path
 
 ROOT = Path(__file__).resolve().parent.parent
+BASE = json.loads((ROOT / ".lanes" / "config.json").read_text()).get("base", "HEAD") if (ROOT / ".lanes" / "config.json").exists() else "HEAD"
 DEMO = ROOT / "demo"
 SINK = "relate/relate-executor/src/exec/gpm/shortest_route/sink.rs"
 
@@ -42,14 +43,15 @@ def edit(lane, rel, old, new, apply=True):
 
 def reset():
     for lane in ("lane-a", "lane-b"):
-        subprocess.run(["git", "-C", str(DEMO / lane), "checkout", "--", "."], check=True)
+        subprocess.run(["git", "-C", str(DEMO / lane), "reset", "-q", "--hard", BASE], check=True)
         subprocess.run(["git", "-C", str(DEMO / lane), "clean", "-fdq", "--", "relate"], check=True)
+    subprocess.run(["git", "-C", str(DEMO / "relate"), "branch", "-f", "lanes-main", BASE], check=True)
     sys.path.insert(0, str(ROOT))
     from lanes import db
     db.run("MATCH (h:Hold) DETACH DELETE h")
     db.run("MATCH (c:Claim) DELETE c")
     db.run("MATCH (:Lane)-[r:CHANGES|USES|WAITS_FOR]->() DELETE r")
-    db.run("MATCH (l:Lane) SET l.status='active'")
+    db.run("MATCH (l:Lane) SET l.status='active', l.landed_sha=null")
 
 
 def wait_hold(lane):

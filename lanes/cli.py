@@ -129,7 +129,10 @@ def init(repo: str, base: str, lanes: list[str]) -> None:
 
 def land(lane: str) -> None:
     from lanes import graph
-    graph.land(lane)
+    cfg = json.loads((STATE / "config.json").read_text())
+    sha = subprocess.run(["git", "-C", cfg["repo"], "rev-parse", cfg.get("main", "main")],
+                         capture_output=True, text=True).stdout.strip()
+    graph.land(lane, sha)
     print(f"{lane} landed: claims released, waiting lanes notified")
 
 

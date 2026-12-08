@@ -73,6 +73,37 @@ def pending_after(tool: str, inp: dict, current: str) -> str:
     return out
 
 
+def _git(root, *args) -> subprocess.CompletedProcess:
+    return subprocess.run(["git", "-C", str(root), *args], capture_output=True, text=True)
+
+
+def lane_base(root: Path, cfg: dict) -> str:
+    """Where this lane branched off main: after a rebase that moves, so the lane
+    does not inherit the changes of lanes that landed before it."""
+    main = cfg.get("main")
+    if main and _git(root, "rev-parse", "--verify", "--quiet", main).returncode == 0:
+        mb = _git(root, "merge-base", "HEAD", main).stdout.strip()
+        if mb:
+            return mb
+    return cfg.get("base", "HEAD")
+
+
+def stale_lanes(root: Path) -> list[str]:
+    """Landed lanes whose landing commit this worktree does not contain yet."""
+    out = []
+    for l in graph.landed_lanes():
+        if not l["sha"] or _git(root, "merge-base", "--is-ancestor", l["sha"], "HEAD").returncode != 0:
+            out.append(l["name"])
+    return out
+
+
+def main_tip(cfg: dict) -> str:
+    repo = cfg.get("repo")
+    if not repo:
+        return ""
+    return _git(repo, "rev-parse", cfg.get("main", "main")).stdout.strip()
+
+
 def base_text(root: Path, base: str, path: str) -> bytes:
     r = subprocess.run(["git", "-C", str(root), "show", f"{base}:{path}"], capture_output=True)
     return r.stdout if r.returncode == 0 else b""
@@ -114,7 +145,8 @@ def pre(event: dict) -> dict:
     changes, adds, _ = file_footprint(rp, current.encode(), after.encode())
     use_keys = graph.resolve(sorted(adds))
     change_keys = sorted(changes)
-    hits = graph.conflicts_for(lane, use_keys, change_keys)
+    stale = stale_lanes(root)
+    hits = graph.conflicts_for(lane, use_keys, change_keys, stale)
     lost = graph.claim(lane, change_keys) if change_keys else {}
     for k, owner in lost.items():
         if not any(h["key"] == k for h in hits):
@@ -122,8 +154,22 @@ def pre(event: dict) -> dict:
     log("pre", lane=lane, file=rp, uses=use_keys[:20], changes=change_keys, hits=len(hits))
     if not hits:
         return {}
+    rank = {"rename": 0, "delete": 1, "change": 2}
+    hits.sort(key=lambda h: (0 if h["kind"] == "uses-changed" else 1, rank.get(h.get("change"), 3), h["key"]))
     c = hits[0]
+    main = cfg.get("main", "main")
+    if c.get("status") == "landed":
+        renames = [f"`{h['key'].split('::')[-1]}` is now `{h['to'].split('::')[-1]}`"
+                   for h in hits if h.get("change") == "rename" and h.get("to") and h["other"] == c["other"]]
+        to = f" {'; '.join(dict.fromkeys(renames))}." if renames else ""
+        log("stale", lane=lane, other=c["other"], key=c["key"])
+        return decision("deny", f"Lanes: lane {c['other']} already landed on {main} and changed "
+                        f"`{c['key'].split('::')[-1]}`.{to} Run `git rebase {main}` in this worktree first, "
+                        f"then redo this edit against the new code.")
     reason = "Lanes: " + describe(c, lane)
+    more = [f"`{h['key'].split('::')[-1]}`" for h in hits[1:4] if h["key"] != c["key"]]
+    if more:
+        reason += f" It also touches {', '.join(more)}, which lane {c['other']} changed."
     hid = graph.open_hold(lane, c["other"], c["key"], c["kind"], reason)
     cycle = graph.deadlock(lane)
     if cycle:
@@ -145,10 +191,12 @@ def pre(event: dict) -> dict:
                             "continue with the rest of your task.")
         if s == "landed":
             log("decided", id=hid, status=s)
-            to = f" `{c['key'].split('::')[-1]}` is now `{c['to'].split('::')[-1]}`." if c.get("to") else ""
+            renames = [f"`{h['key'].split('::')[-1]}` is now `{h['to'].split('::')[-1]}`"
+                       for h in hits if h.get("change") == "rename" and h.get("to")]
+            to = f" {'; '.join(dict.fromkeys(renames))}." if renames else ""
             return decision(
                 "deny",
-                f"Lanes: lane {c['other']} has landed on main.{to} Run `git rebase main` in this worktree, "
+                f"Lanes: lane {c['other']} has landed on {cfg.get('main', 'main')}.{to} Run `git rebase {cfg.get('main', 'main')}` in this worktree, "
                 f"then redo this edit against the new code.",
             )
         time.sleep(0.5)
@@ -177,7 +225,7 @@ def post(event: dict) -> dict:
     if tool != "Bash" and not path.endswith(".rs"):
         return {}
     lane, root = lane_of(event.get("cwd", path))
-    base = config().get("base", "HEAD")
+    base = lane_base(root, config())
     changes, adds, _ = diff_files(lane_files(root, base))
     keys = graph.resolve(sorted(adds))
     uses = {}
@@ -226,7 +274,7 @@ class Handler(BaseHTTPRequestHandler):
                 log("decide", id=body["id"], status=body["status"])
                 return self._send(200, {"ok": True})
             if self.path == "/api/land":
-                graph.land(body["lane"])
+                graph.land(body["lane"], body.get("sha") or main_tip(config()))
                 log("land", lane=body["lane"])
                 return self._send(200, {"ok": True})
             self._send(404, {"error": "not found"})
