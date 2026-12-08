@@ -181,16 +181,35 @@ def footprint(repo: str, a: str, b: str):
     return changes, adds
 
 
+def _batch_reader(repo: str):
+    """One `git cat-file --batch` process for many blobs."""
+    proc = subprocess.Popen(["git", "-C", repo, "cat-file", "--batch"], stdin=subprocess.PIPE, stdout=subprocess.PIPE)
+
+    def read(rev: str, path: str) -> bytes:
+        proc.stdin.write(f"{rev}:{path}\n".encode())
+        proc.stdin.flush()
+        head = proc.stdout.readline().split()
+        if len(head) < 3 or head[1] != b"blob":
+            return b""
+        data = proc.stdout.read(int(head[2]))
+        proc.stdout.read(1)
+        return data
+    return read, proc
+
+
 def index_defs(repo: str, rev: str) -> list[dict]:
     """Every definition at `rev`, module-qualified, with `unique` = its bare name is defined once."""
     sha = _git(repo, "rev-parse", rev).stdout.decode().strip()
     files = _git(repo, "ls-tree", "-r", "--name-only", sha).stdout.decode().splitlines()
+    read, proc = _batch_reader(repo)
     rows, count = {}, Counter()
     for p in files:
         if p.endswith(".rs"):
-            for key, (kind, _sig) in defs(_show(repo, sha, p), module_of(p)).items():
+            for key, (kind, _sig) in defs(read(sha, p), module_of(p)).items():
                 rows.setdefault(key, {"key": key, "name": key.split("::")[-1], "kind": kind, "file": p})
                 count[key.split("::")[-1]] += 1
+    proc.stdin.close()
+    proc.wait()
     for r in rows.values():
         r["unique"] = count[r["name"]] <= 1
     return list(rows.values())

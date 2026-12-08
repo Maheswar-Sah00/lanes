@@ -84,7 +84,12 @@ def init(repo: str, base: str, lanes: list[str]) -> None:
     sha = subprocess.run(["git", "-C", str(repo_p), "rev-parse", base], capture_output=True, text=True, check=True).stdout.strip()
     graph.ensure_schema()
     t = time.time()
-    rows = index_defs(str(repo_p), sha)
+    cached = ROOT / "data" / f"relate-defs-{sha[:10]}.json.gz"
+    if cached.exists():
+        import gzip
+        rows = json.loads(gzip.open(cached, "rt").read())
+    else:
+        rows = index_defs(str(repo_p), sha)
     graph.load_index(rows)
     print(f"indexed {len(rows)} definitions at {sha[:10]} into Relate in {time.time() - t:.0f}s")
     (STATE / "config.json").write_text(json.dumps({"repo": str(repo_p), "base": sha, "lanes": lanes}, indent=1))
@@ -102,7 +107,7 @@ def init(repo: str, base: str, lanes: list[str]) -> None:
             "hooks": {
                 "PreToolUse": [{"matcher": "Edit|Write|MultiEdit",
                                 "hooks": [{"type": "command", "command": f"{hook} pre", "timeout": 600}]}],
-                "PostToolUse": [{"matcher": "Edit|Write|MultiEdit",
+                "PostToolUse": [{"matcher": "Edit|Write|MultiEdit|Bash",
                                  "hooks": [{"type": "command", "command": f"{hook} post", "timeout": 60}]}],
             },
             "enableAllProjectMcpServers": True,

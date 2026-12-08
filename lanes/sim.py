@@ -43,6 +43,7 @@ def edit(lane, rel, old, new, apply=True):
 def reset():
     for lane in ("lane-a", "lane-b"):
         subprocess.run(["git", "-C", str(DEMO / lane), "checkout", "--", "."], check=True)
+        subprocess.run(["git", "-C", str(DEMO / lane), "clean", "-fdq", "--", "relate"], check=True)
     sys.path.insert(0, str(ROOT))
     from lanes import db
     db.run("MATCH (h:Hold) DETACH DELETE h")
@@ -60,3 +61,29 @@ def wait_hold(lane):
     raise SystemExit("no hold appeared")
 
 
+
+
+def write(lane, rel, content: bytes):
+    """A Claude Code Write of a whole file: PreToolUse, then the write, then PostToolUse."""
+    f = DEMO / lane / rel
+    ev = {"session_id": lane, "cwd": str(DEMO / lane), "hook_event_name": "PreToolUse", "tool_name": "Write",
+          "tool_input": {"file_path": str(f), "content": content.decode("utf-8", "replace")}}
+    t = time.perf_counter()
+    out = call("/hook/pre", ev)
+    ms = (time.perf_counter() - t) * 1000
+    hso = out.get("hookSpecificOutput", {})
+    decision = hso.get("permissionDecision", "allow")
+    if decision == "allow":
+        f.parent.mkdir(parents=True, exist_ok=True)
+        f.write_bytes(content)
+        call("/hook/post", {**ev, "hook_event_name": "PostToolUse"})
+    return decision, hso.get("permissionDecisionReason", ""), ms
+
+
+def remove(lane, rel):
+    """A shell command that deletes a file (`git rm`), seen by the PostToolUse Bash hook."""
+    f = DEMO / lane / rel
+    if f.exists():
+        f.unlink()
+    call("/hook/post", {"session_id": lane, "cwd": str(DEMO / lane), "hook_event_name": "PostToolUse",
+                        "tool_name": "Bash", "tool_input": {"command": f"git rm {rel}"}})

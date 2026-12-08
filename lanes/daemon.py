@@ -28,7 +28,7 @@ from pathlib import Path
 ROOT = Path(__file__).resolve().parent.parent
 sys.path.insert(0, str(ROOT))
 from lanes import graph  # noqa: E402
-from lanes.footprint import file_footprint  # noqa: E402
+from lanes.footprint import diff_files, file_footprint  # noqa: E402
 
 PORT = int(os.environ.get("LANES_DAEMON_PORT", "7493"))
 HOLD_SECONDS = int(os.environ.get("LANES_HOLD_SECONDS", "540"))  # under Claude Code's 600 s hook timeout
@@ -156,21 +156,37 @@ def pre(event: dict) -> dict:
     return decision("ask", reason + " No one decided on the dashboard in time; approve here to go ahead anyway.")
 
 
+def lane_files(root: Path, base: str) -> list[tuple[str, bytes, bytes]]:
+    """Every .rs file this worktree has changed, added or deleted since the base commit."""
+    def lines(*args):
+        r = subprocess.run(["git", "-C", str(root), *args], capture_output=True, text=True)
+        return [x for x in r.stdout.splitlines() if x.endswith(".rs")]
+    paths = sorted(set(lines("diff", "--name-only", base)) | set(lines("ls-files", "--others", "--exclude-standard")))
+    out = []
+    for p in paths:
+        f = root / p
+        out.append((p, base_text(root, base, p), f.read_bytes() if f.exists() else b""))
+    return out
+
+
 def post(event: dict) -> dict:
-    inp = event.get("tool_input", {})
-    path = str(inp.get("file_path", ""))
-    if not path.endswith(".rs"):
+    """After any edit or shell command, recompute the lane's whole footprint against the base.
+    Whole-lane, so a rename that moves a type to another file (as #150 did) reads as a rename."""
+    tool = event.get("tool_name", "")
+    path = str(event.get("tool_input", {}).get("file_path", ""))
+    if tool != "Bash" and not path.endswith(".rs"):
         return {}
     lane, root = lane_of(event.get("cwd", path))
-    cfg = config()
-    base = cfg.get("base", "HEAD")
-    rp = rel(root, path)
-    now = Path(path).read_bytes() if Path(path).exists() else b""
-    changes, adds, _ = file_footprint(rp, base_text(root, base, rp), now)
-    uses = graph.resolve(sorted(adds))
+    base = config().get("base", "HEAD")
+    changes, adds, _ = diff_files(lane_files(root, base))
+    keys = graph.resolve(sorted(adds))
+    uses = {}
+    for k in keys:
+        short = k.split("::")[-1]
+        uses[k] = adds.get(k) or adds.get(short) or ""
     graph.upsert_lane(lane, base)
-    graph.record_file(lane, rp, changes, uses)
-    log("post", lane=lane, file=rp, changes=sorted(changes), uses=uses[:20])
+    graph.record_lane(lane, changes, uses)
+    log("post", lane=lane, tool=tool, changes=sorted(changes), uses=sorted(uses)[:20])
     return {}
 
 

@@ -83,6 +83,34 @@ def record_file(lane: str, path: str, changes: dict, uses: list[str]) -> None:
     raise RuntimeError("could not record footprint after 5 conflicts")
 
 
+def record_lane(lane: str, changes: dict, uses: dict[str, str]) -> None:
+    """Replace this lane's whole footprint in one transaction.
+    changes: {key: (kind, to, file)}; uses: {def_key: file}."""
+    for attempt in range(5):
+        try:
+            with db.Tx() as tx:
+                tx.run("MATCH (:Lane {name:$l})-[r:CHANGES|USES]->() DELETE r", l=lane)
+                if changes:
+                    tx.run(
+                        "MATCH (l:Lane {name:$l}) UNWIND $rows AS r "
+                        "MERGE (d:Def {key:r.key}) ON CREATE SET d.name=r.name, d.file=r.file, d.unique=true "
+                        "CREATE (l)-[:CHANGES {kind:r.kind, to:r.to, file:r.file, at:timestamp()}]->(d)",
+                        l=lane, rows=[{"key": k, "name": k.split("::")[-1], "kind": v[0], "to": v[1], "file": v[2]}
+                                      for k, v in changes.items()],
+                    )
+                if uses:
+                    tx.run(
+                        "MATCH (l:Lane {name:$l}) UNWIND $rows AS r MATCH (d:Def {key:r.key}) "
+                        "CREATE (l)-[:USES {file:r.file, at:timestamp()}]->(d)",
+                        l=lane, rows=[{"key": k, "file": f} for k, f in uses.items()],
+                    )
+                tx.commit()
+            return
+        except db.Conflict:
+            time.sleep(0.05 * (attempt + 1))
+    raise RuntimeError("could not record footprint after 5 conflicts")
+
+
 def resolve(refs: list[str]) -> list[str]:
     """Reference texts -> Def keys they can mean: an exact qualified key, or a bare name defined once."""
     if not refs:
