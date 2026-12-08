@@ -1,0 +1,230 @@
+"""Lanes daemon: one process that keeps the parser and the graph client warm.
+
+  POST /hook/pre   Claude Code PreToolUse event  -> allow | ask | deny (+ reason)
+  POST /hook/post  Claude Code PostToolUse event -> records the lane's footprint in Relate
+  GET  /           dashboard;  GET /api/state  graph state as JSON
+  POST /api/decide {id, status: allowed|refused|wait}
+  POST /api/land   {lane}
+
+Decision rule (code decides, a person confirms):
+  * no other active lane touches what this edit uses or changes  -> allow
+  * a conflict                                                    -> hold for a person on the dashboard
+      allowed  -> the edit goes through
+      refused  -> the agent is told why and what to do instead
+      wait     -> the edit stays held until the other lane lands, then the agent is told to rebase
+  * the hold would close a WAITS_FOR cycle (deadlock)             -> refuse at once, naming the cycle
+"""
+from __future__ import annotations
+
+import json
+import os
+import subprocess
+import sys
+import threading
+import time
+from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
+from pathlib import Path
+
+ROOT = Path(__file__).resolve().parent.parent
+sys.path.insert(0, str(ROOT))
+from lanes import graph  # noqa: E402
+from lanes.footprint import file_footprint  # noqa: E402
+
+PORT = int(os.environ.get("LANES_DAEMON_PORT", "7493"))
+HOLD_SECONDS = int(os.environ.get("LANES_HOLD_SECONDS", "540"))  # under Claude Code's 600 s hook timeout
+CONFIG = ROOT / ".lanes" / "config.json"
+LOG = ROOT / ".lanes" / "events.jsonl"
+_lock = threading.Lock()
+
+
+def config() -> dict:
+    return json.loads(CONFIG.read_text()) if CONFIG.exists() else {}
+
+
+def log(kind: str, **kw) -> None:
+    with _lock, LOG.open("a", encoding="utf-8") as f:
+        f.write(json.dumps({"t": time.time(), "kind": kind, **kw}) + "\n")
+
+
+def lane_of(cwd: str) -> tuple[str, Path]:
+    """The worktree root containing cwd, and its lane name (the folder name)."""
+    p = Path(cwd).resolve()
+    for q in [p, *p.parents]:
+        if (q / ".git").exists():
+            return q.name, q
+    return p.name, p
+
+
+def rel(root: Path, file_path: str) -> str:
+    try:
+        return Path(file_path).resolve().relative_to(root).as_posix()
+    except ValueError:
+        return Path(file_path).as_posix()
+
+
+def pending_after(tool: str, inp: dict, current: str) -> str:
+    if tool == "Write":
+        return inp.get("content", "")
+    edits = inp.get("edits") if tool == "MultiEdit" else [inp]
+    out = current
+    for e in edits or []:
+        old, new = e.get("old_string", ""), e.get("new_string", "")
+        out = out.replace(old, new) if e.get("replace_all") else out.replace(old, new, 1)
+    return out
+
+
+def base_text(root: Path, base: str, path: str) -> bytes:
+    r = subprocess.run(["git", "-C", str(root), "show", f"{base}:{path}"], capture_output=True)
+    return r.stdout if r.returncode == 0 else b""
+
+
+def describe(c: dict, lane: str) -> str:
+    k = c["key"]
+    if c["kind"] == "uses-changed":
+        what = f"renamed it to `{c['to']}`" if c["change"] == "rename" else (
+            "deleted it" if c["change"] == "delete" else "changed its signature")
+        return (f"This edit adds a use of `{k}`, but lane {c['other']} has {what} ({c['file']}). "
+                f"Git would merge both branches cleanly and main would not compile.")
+    if c["kind"] == "changes-used":
+        return (f"This edit changes `{k}`, but lane {c['other']} has just started using it ({c['file']}). "
+                f"Git would merge both branches cleanly and main would not compile.")
+    return f"This edit changes `{k}`, which lane {c['other']} is also changing ({c['file']})."
+
+
+def decision(kind: str, reason: str, context: str | None = None) -> dict:
+    out = {"hookSpecificOutput": {"hookEventName": "PreToolUse", "permissionDecision": kind,
+                                  "permissionDecisionReason": reason}}
+    if context:
+        out["hookSpecificOutput"]["additionalContext"] = context
+    return out
+
+
+def pre(event: dict) -> dict:
+    inp = event.get("tool_input", {})
+    path = str(inp.get("file_path", ""))
+    if not path.endswith(".rs"):
+        return {}
+    lane, root = lane_of(event.get("cwd", path))
+    cfg = config()
+    graph.upsert_lane(lane, cfg.get("base", ""))
+    p = Path(path)
+    current = p.read_text(encoding="utf-8", errors="ignore") if p.exists() else ""
+    after = pending_after(event.get("tool_name", ""), inp, current)
+    rp = rel(root, path)
+    changes, adds, _ = file_footprint(rp, current.encode(), after.encode())
+    use_keys = graph.resolve(sorted(adds))
+    change_keys = sorted(changes)
+    hits = graph.conflicts_for(lane, use_keys, change_keys)
+    lost = graph.claim(lane, change_keys) if change_keys else {}
+    for k, owner in lost.items():
+        if not any(h["key"] == k for h in hits):
+            hits.append({"other": owner, "key": k, "kind": "both-change", "change": None, "to": None, "file": rp})
+    log("pre", lane=lane, file=rp, uses=use_keys[:20], changes=change_keys, hits=len(hits))
+    if not hits:
+        return {}
+    c = hits[0]
+    reason = "Lanes: " + describe(c, lane)
+    hid = graph.open_hold(lane, c["other"], c["key"], c["kind"], reason)
+    cycle = graph.deadlock(lane)
+    if cycle:
+        graph.mark_deadlock(hid, cycle)
+        msg = (f"Lanes: deadlock. {' -> '.join(cycle)} are each waiting on the next. "
+               f"{reason.removeprefix('Lanes: ')} Finish or revert your own change to the shared definition before continuing.")
+        log("deadlock", lane=lane, cycle=cycle)
+        return decision("deny", msg)
+    log("hold", lane=lane, id=hid, other=c["other"], key=c["key"])
+    deadline = time.time() + HOLD_SECONDS
+    while time.time() < deadline:
+        s = graph.hold_status(hid)
+        if s == "allowed":
+            log("decided", id=hid, status=s)
+            return decision("allow", "Lanes: a person allowed this edit.")
+        if s == "refused":
+            log("decided", id=hid, status=s)
+            return decision("deny", reason + " A person refused this edit. Leave this definition alone and "
+                            "continue with the rest of your task.")
+        if s == "landed":
+            log("decided", id=hid, status=s)
+            to = f" `{c['key'].split('::')[-1]}` is now `{c['to'].split('::')[-1]}`." if c.get("to") else ""
+            return decision(
+                "deny",
+                f"Lanes: lane {c['other']} has landed on main.{to} Run `git rebase main` in this worktree, "
+                f"then redo this edit against the new code.",
+            )
+        time.sleep(0.5)
+    graph.decide(hid, "timeout")
+    return decision("ask", reason + " No one decided on the dashboard in time; approve here to go ahead anyway.")
+
+
+def post(event: dict) -> dict:
+    inp = event.get("tool_input", {})
+    path = str(inp.get("file_path", ""))
+    if not path.endswith(".rs"):
+        return {}
+    lane, root = lane_of(event.get("cwd", path))
+    cfg = config()
+    base = cfg.get("base", "HEAD")
+    rp = rel(root, path)
+    now = Path(path).read_bytes() if Path(path).exists() else b""
+    changes, adds, _ = file_footprint(rp, base_text(root, base, rp), now)
+    uses = graph.resolve(sorted(adds))
+    graph.upsert_lane(lane, base)
+    graph.record_file(lane, rp, changes, uses)
+    log("post", lane=lane, file=rp, changes=sorted(changes), uses=uses[:20])
+    return {}
+
+
+class Handler(BaseHTTPRequestHandler):
+    def log_message(self, *a):
+        pass
+
+    def _send(self, code: int, body, ctype="application/json") -> None:
+        data = body if isinstance(body, bytes) else json.dumps(body).encode()
+        self.send_response(code)
+        self.send_header("Content-Type", ctype)
+        self.send_header("Content-Length", str(len(data)))
+        self.send_header("Cache-Control", "no-store")
+        self.end_headers()
+        self.wfile.write(data)
+
+    def _json(self) -> dict:
+        n = int(self.headers.get("Content-Length", 0))
+        return json.loads(self.rfile.read(n) or b"{}")
+
+    def do_GET(self):
+        if self.path == "/api/state":
+            return self._send(200, graph.state())
+        if self.path in ("/", "/index.html"):
+            return self._send(200, (ROOT / "lanes" / "dashboard.html").read_bytes(), "text/html; charset=utf-8")
+        self._send(404, {"error": "not found"})
+
+    def do_POST(self):
+        try:
+            body = self._json()
+            if self.path == "/hook/pre":
+                return self._send(200, pre(body))
+            if self.path == "/hook/post":
+                return self._send(200, post(body))
+            if self.path == "/api/decide":
+                graph.decide(body["id"], body["status"])
+                log("decide", id=body["id"], status=body["status"])
+                return self._send(200, {"ok": True})
+            if self.path == "/api/land":
+                graph.land(body["lane"])
+                log("land", lane=body["lane"])
+                return self._send(200, {"ok": True})
+            self._send(404, {"error": "not found"})
+        except Exception as e:  # never wedge an agent: report and let the hook fail open
+            log("error", path=self.path, error=repr(e))
+            self._send(500, {"error": repr(e)})
+
+
+def main() -> None:
+    graph.ensure_schema()
+    srv = ThreadingHTTPServer(("127.0.0.1", PORT), Handler)
+    print(f"lanes daemon on http://127.0.0.1:{PORT}", flush=True)
+    srv.serve_forever()
+
+
+if __name__ == "__main__":
+    main()

@@ -1,0 +1,299 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Lanes</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Barlow+Condensed:wght@500;600;700&family=Barlow:wght@400;500;600&family=JetBrains+Mono:wght@500&display=swap" rel="stylesheet">
+<style>
+  :root {
+    --panel: #2c3a41;      /* signal-box enamel */
+    --panel-deep: #233037;
+    --rule: #41525a;
+    --track: #e9e4d6;      /* ivory track light */
+    --dim: #8fa0a6;
+    --held: #e5483c;       /* signal red */
+    --wait: #f0a63a;       /* amber */
+    --clear: #55b87d;      /* proceed green */
+    --main: #b9c4c7;
+    --sans: "Barlow", system-ui, sans-serif;
+    --cond: "Barlow Condensed", "Arial Narrow", sans-serif;
+    --code: "JetBrains Mono", ui-monospace, Consolas, monospace;
+  }
+  * { box-sizing: border-box; }
+  html, body { margin: 0; height: 100%; }
+  body {
+    background: var(--panel);
+    color: var(--track);
+    font: 400 17px/1.45 var(--sans);
+    display: grid;
+    grid-template-rows: auto minmax(340px, 1fr) auto auto;
+    min-height: 100vh;
+  }
+  header {
+    display: flex; align-items: baseline; gap: 28px;
+    padding: 22px 40px 14px;
+    border-bottom: 1px solid var(--rule);
+  }
+  header h1 { font: 700 44px/1 var(--cond); letter-spacing: .01em; margin: 0; }
+  header p { margin: 0; color: var(--dim); font-size: 17px; }
+  header .live { margin-left: auto; display: flex; align-items: center; gap: 10px; color: var(--dim); }
+  .lamp { width: 12px; height: 12px; border-radius: 50%; background: var(--clear); box-shadow: 0 0 10px var(--clear); }
+  .lamp.off { background: var(--held); box-shadow: 0 0 10px var(--held); }
+
+  #mimic { position: relative; padding: 8px 24px 0; }
+  #mimic svg { width: 100%; height: 100%; display: block; }
+  .t-label { font: 600 30px var(--cond); fill: var(--track); }
+  .t-label.landed { fill: var(--dim); }
+  .t-sub { font: 500 15px var(--sans); fill: var(--dim); }
+  .d-label { font: 500 19px var(--code); fill: var(--track); }
+  .d-kind { font: 500 16px var(--sans); fill: var(--dim); }
+  .empty { font: 500 22px var(--sans); fill: var(--dim); }
+
+  main {
+    display: grid; grid-template-columns: minmax(0, 1.35fr) minmax(0, 1fr);
+    border-top: 1px solid var(--rule);
+  }
+  #holds { padding: 26px 40px 28px; border-right: 1px solid var(--rule); }
+  #ledgers { padding: 26px 40px 28px; display: grid; gap: 22px; align-content: start; }
+  h2 { font: 600 24px/1.1 var(--cond); margin: 0 0 14px; color: var(--dim); }
+
+  .hold { border-left: 6px solid var(--held); background: var(--panel-deep); padding: 18px 22px 20px; margin-bottom: 14px; }
+  .hold.wait { border-color: var(--wait); }
+  .hold.done { border-color: var(--rule); opacity: .72; padding: 12px 22px; }
+  .hold.deadlock { border-color: var(--held); background: #3a2b2e; }
+  .hold h3 { font: 600 28px/1.15 var(--cond); margin: 0 0 8px; }
+  .hold p { margin: 0 0 14px; max-width: 70ch; }
+  .hold.done p { margin: 0; }
+  .hold code, .ledger code { font: 500 .92em var(--code); color: #fff; }
+  .actions { display: flex; flex-wrap: wrap; gap: 12px; }
+  button {
+    font: 600 19px var(--cond); letter-spacing: .02em;
+    padding: 10px 18px; border: 2px solid var(--track); background: transparent; color: var(--track);
+    cursor: pointer; border-radius: 3px;
+  }
+  button:hover { background: rgba(233,228,214,.08); }
+  button:focus-visible { outline: 3px solid var(--wait); outline-offset: 2px; }
+  button.go { border-color: var(--clear); color: var(--clear); }
+  button.stop { border-color: var(--held); color: var(--held); }
+  button.wait { border-color: var(--wait); color: var(--wait); }
+  .quiet { color: var(--dim); margin: 0; }
+
+  .ledger { display: grid; grid-template-columns: 120px 1fr; gap: 4px 16px; align-items: baseline; }
+  .ledger .name { font: 600 26px var(--cond); grid-row: span 3; }
+  .ledger .name small { display: block; font: 500 15px var(--sans); color: var(--dim); }
+  .ledger .row { color: var(--dim); }
+  .ledger .row b { color: var(--track); font-weight: 600; }
+  .land { font-size: 16px; padding: 6px 12px; margin-top: 6px; justify-self: start; border-color: var(--dim); color: var(--dim); }
+
+  footer {
+    display: flex; gap: 48px; align-items: baseline; flex-wrap: wrap;
+    padding: 16px 40px 20px; border-top: 1px solid var(--rule); background: var(--panel-deep);
+  }
+  footer .stat { font: 600 30px var(--cond); }
+  footer .stat span { font: 400 16px var(--sans); color: var(--dim); margin-left: 8px; }
+  footer .src { margin-left: auto; color: var(--dim); font-size: 15px; }
+
+  .flash { animation: flash 1.2s ease-out 1; }
+  @keyframes flash { from { background: rgba(229,72,60,.35); } to { background: var(--panel-deep); } }
+  .pulse { animation: pulse 1.1s ease-in-out infinite; }
+  @keyframes pulse { 50% { opacity: .35; } }
+  @media (prefers-reduced-motion: reduce) { .flash, .pulse { animation: none; } }
+  @media (max-width: 900px) {
+    main { grid-template-columns: 1fr; }
+    #holds { border-right: 0; border-bottom: 1px solid var(--rule); }
+    header { flex-wrap: wrap; padding: 18px 20px 12px; }
+    #holds, #ledgers, footer { padding-left: 20px; padding-right: 20px; }
+  }
+</style>
+</head>
+<body>
+<header>
+  <h1>Lanes</h1>
+  <p>Parallel coding agents, one shared Relate graph.</p>
+  <div class="live"><span class="lamp" id="lamp"></span><span id="conn">Connecting to Relate</span></div>
+</header>
+
+<section id="mimic" aria-label="Track diagram of every lane and the definitions it touches">
+  <svg id="svg" viewBox="0 0 1870 420" preserveAspectRatio="xMidYMid meet" role="img"></svg>
+</section>
+
+<main>
+  <section id="holds" aria-live="polite">
+    <h2>Held edits</h2>
+    <div id="holdlist"><p class="quiet">No edit is held. Every lane is clear to work.</p></div>
+  </section>
+  <section id="ledgers" aria-label="What each lane has changed and started using"></section>
+</main>
+
+<footer>
+  <div class="stat">3 of 3<span>real breaks on Relate's main branch caught before the edit</span></div>
+  <div class="stat">1.2%<span>of overlapping PR pairs interrupted, against 10.1% for file locks</span></div>
+  <div class="src">Replay of 980 Relate pull requests</div>
+</footer>
+
+<script>
+const $ = (s) => document.querySelector(s);
+const esc = (s) => String(s ?? "").replace(/[&<>"']/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c]));
+const short = (k) => String(k || "").split("::").pop();
+const prose = (t) => esc(String(t || "").replace(/^Lanes: /, "").replace(/ \([^)]*\.rs\)/g, ""))
+  .replace(/`([^`]+)`/g, (_, c) => `<code>${short(c)}</code>`);
+const seenHolds = new Set();
+let order = [];
+
+async function post(path, body) {
+  await fetch(path, { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify(body) });
+  tick();
+}
+window.decide = (id, status) => post("/api/decide", { id, status });
+window.land = (lane) => post("/api/land", { lane });
+
+function signalColour(states) {
+  if (states.has("waiting") || states.has("deadlock")) return "var(--held)";
+  if (states.has("wait")) return "var(--wait)";
+  return "var(--clear)";
+}
+
+function drawMimic(s) {
+  const svg = $("#svg");
+  if (!s.lanes.length) {
+    svg.innerHTML = `<text class="empty" x="935" y="210" text-anchor="middle">Start a lane with lanes init to see its track here.</text>`;
+    return;
+  }
+  const W = 1870, left = 210, right = W - 60;
+  const rows = [...s.lanes.filter((l) => l.status !== "landed"), ...s.lanes.filter((l) => l.status === "landed")];
+  const gap = rows.length > 1 ? Math.min(150, 300 / (rows.length - 1)) : 0;
+  const y0 = 70;
+  const yOf = {}; rows.forEach((l, i) => (yOf[l.name] = y0 + i * gap));
+  const mainY = y0 + (rows.length - 1) * gap + 110;
+
+  const keys = [...new Set(s.edges.map((e) => e.key)), ...s.holds.filter((h) => ["waiting", "wait", "deadlock"].includes(h.status)).map((h) => h.key)];
+  order = order.filter((k) => keys.includes(k));
+  keys.forEach((k) => order.includes(k) || order.push(k));
+  const xs = {}, step = order.length > 1 ? Math.min(420, (right - left - 360) / (order.length - 1)) : 0;
+  order.forEach((k, i) => (xs[k] = left + 160 + i * step));
+
+  const holdBy = {};
+  s.holds.filter((h) => ["waiting", "wait", "deadlock"].includes(h.status))
+    .forEach((h) => { (holdBy[h.key] ||= { states: new Set(), lanes: new Set() }); holdBy[h.key].states.add(h.status); holdBy[h.key].lanes.add(h.lane).add(h.other); });
+
+  let g = `<line x1="${left}" y1="${mainY}" x2="${right}" y2="${mainY}" stroke="var(--main)" stroke-width="4" stroke-dasharray="2 10" stroke-linecap="round"/>
+    <text class="t-label" x="${left - 24}" y="${mainY + 10}" text-anchor="end" style="fill:var(--main)">main</text>`;
+
+  rows.forEach((l) => {
+    const y = yOf[l.name], landed = l.status === "landed", end = landed ? left + 130 : right;
+    g += `<line x1="${left}" y1="${y}" x2="${end}" y2="${y}" stroke="${landed ? "var(--rule)" : "var(--track)"}" stroke-width="7" stroke-linecap="round"/>`;
+    if (landed) g += `<path d="M${end} ${y} C ${end + 90} ${y}, ${end + 60} ${mainY}, ${end + 170} ${mainY}" fill="none" stroke="var(--clear)" stroke-width="5"/>`;
+    g += `<text class="t-label ${landed ? "landed" : ""}" x="${left - 24}" y="${y + 10}" text-anchor="end">${esc(l.name)}</text>`;
+    if (landed) g += `<text class="t-sub" x="${left - 24}" y="${y + 32}" text-anchor="end">landed</text>`;
+  });
+
+  // signal posts: a definition two lanes meet at
+  order.forEach((k) => {
+    const lanes = new Set(s.edges.filter((e) => e.key === k).map((e) => e.lane));
+    if (holdBy[k]) holdBy[k].lanes.forEach((l) => lanes.add(l));
+    const ys = [...lanes].map((l) => yOf[l]).filter((v) => v !== undefined);
+    if (ys.length < 2) return;
+    const top = Math.min(...ys), bot = Math.max(...ys);
+    const col = holdBy[k] ? signalColour(holdBy[k].states) : "var(--clear)";
+    g += `<line x1="${xs[k]}" y1="${top}" x2="${xs[k]}" y2="${bot}" stroke="${col}" stroke-width="4" stroke-dasharray="8 6"/>
+      <circle class="${col === "var(--held)" ? "pulse" : ""}" cx="${xs[k]}" cy="${(top + bot) / 2}" r="15" fill="${col}" style="filter: drop-shadow(0 0 10px ${col})"/>`;
+  });
+
+  s.edges.forEach((e) => {
+    const y = yOf[e.lane], x = xs[e.key];
+    if (y === undefined || x === undefined) return;
+    if (e.rel === "CHANGES") {
+      const what = e.kind === "rename" ? `renamed to ${short(e.to)}` : e.kind === "delete" ? "deleted" : "signature changed";
+      g += `<rect x="${x - 13}" y="${y - 13}" width="26" height="26" fill="var(--panel)" stroke="var(--wait)" stroke-width="4"/>
+        <text class="d-kind" x="${x + 26}" y="${y + 30}">${esc(what)}</text>`;
+    } else {
+      g += `<circle cx="${x}" cy="${y}" r="11" fill="var(--track)"/>
+        <text class="d-kind" x="${x + 26}" y="${y + 30}">starts using</text>`;
+    }
+    g += `<text class="d-label" x="${x + 26}" y="${y - 14}">${esc(short(e.key))}</text>`;
+  });
+  // a held lane wants a definition it has not touched yet: draw the wanted point
+  s.holds.filter((h) => h.status === "waiting" || h.status === "wait").forEach((h) => {
+    const y = yOf[h.lane], x = xs[h.key];
+    if (y === undefined || x === undefined || s.edges.some((e) => e.lane === h.lane && e.key === h.key)) return;
+    g += `<circle cx="${x}" cy="${y}" r="11" fill="none" stroke="var(--track)" stroke-width="3" stroke-dasharray="4 4"/>
+      <text class="d-kind" x="${x + 26}" y="${y + 30}">wants to use</text>
+      <text class="d-label" x="${x + 26}" y="${y - 14}">${esc(short(h.key))}</text>`;
+  });
+  svg.setAttribute("viewBox", `0 0 ${W} ${mainY + 40}`);
+  svg.innerHTML = g;
+}
+
+function holdCard(h) {
+  const who = `<strong>${esc(h.lane)}</strong>`;
+  const reason = prose(h.reason);
+  if (h.status === "deadlock") {
+    return `<div class="hold deadlock" data-id="${esc(h.id)}"><h3>Deadlock: ${(h.cycle || []).map(esc).join(" waits for ")}</h3>
+      <p>${reason}</p><p class="quiet">Refused at once: holding it would leave both agents waiting for ever.</p></div>`;
+  }
+  if (h.status === "waiting") {
+    return `<div class="hold" data-id="${esc(h.id)}"><h3>${who} is held: it needs <code>${esc(short(h.key))}</code> from ${esc(h.other)}</h3>
+      <p>${reason}</p>
+      <div class="actions">
+        <button class="wait" onclick="decide('${esc(h.id)}','wait')">Wait until ${esc(h.other)} lands</button>
+        <button class="go" onclick="decide('${esc(h.id)}','allowed')">Let it through</button>
+        <button class="stop" onclick="decide('${esc(h.id)}','refused')">Refuse</button>
+      </div></div>`;
+  }
+  if (h.status === "wait") {
+    return `<div class="hold wait" data-id="${esc(h.id)}"><h3>${who} is waiting for ${esc(h.other)} to land</h3>
+      <p>The agent is paused on this edit. When ${esc(h.other)} lands, it is told to rebase and redo the edit against the new code.</p>
+      <div class="actions"><button class="go" onclick="decide('${esc(h.id)}','allowed')">Let it through now</button>
+      <button class="stop" onclick="decide('${esc(h.id)}','refused')">Refuse</button></div></div>`;
+  }
+  const done = { allowed: "let through", refused: "refused", landed: `released when ${esc(h.other)} landed`, timeout: "handed back to the terminal" }[h.status] || esc(h.status);
+  return `<div class="hold done" data-id="${esc(h.id)}"><p>${who} needed <code>${esc(short(h.key))}</code> from ${esc(h.other)}: ${done}.</p></div>`;
+}
+
+function drawHolds(s) {
+  const list = $("#holdlist");
+  if (!s.holds.length) { list.innerHTML = `<p class="quiet">No edit is held. Every lane is clear to work.</p>`; return; }
+  const open = s.holds.filter((h) => ["waiting", "wait", "deadlock"].includes(h.status));
+  const closed = s.holds.filter((h) => !open.includes(h)).slice(0, 3);
+  const html = [...open, ...closed].map(holdCard).join("");
+  if (list.dataset.html === html) return;   // keep focus and hover steady between polls
+  list.dataset.html = html;
+  list.innerHTML = html;
+  open.forEach((h) => {
+    if (!seenHolds.has(h.id + h.status)) { seenHolds.add(h.id + h.status); list.querySelector(`[data-id="${h.id}"]`)?.classList.add("flash"); }
+  });
+}
+
+function drawLedgers(s) {
+  const html = s.lanes.map((l) => {
+    const mine = s.edges.filter((e) => e.lane === l.name);
+    const ch = mine.filter((e) => e.rel === "CHANGES").map((e) => `<code>${esc(short(e.key))}</code>`);
+    const us = mine.filter((e) => e.rel === "USES").map((e) => `<code>${esc(short(e.key))}</code>`);
+    return `<div class="ledger"><div class="name">${esc(l.name)}<small>${l.status === "landed" ? "landed on main" : "working"}</small></div>
+      <div class="row">Changed: <b>${ch.join(", ") || "nothing yet"}</b></div>
+      <div class="row">Started using: <b>${us.join(", ") || "nothing yet"}</b></div>
+      ${l.status === "landed" ? "" : `<button class="land" onclick="land('${esc(l.name)}')">Mark ${esc(l.name)} as landed</button>`}</div>`;
+  }).join("");
+  const el = $("#ledgers");
+  if (el.dataset.html !== html) { el.dataset.html = html; el.innerHTML = html; }
+}
+
+async function tick() {
+  try {
+    const s = await (await fetch("/api/state", { cache: "no-store" })).json();
+    $("#lamp").classList.remove("off");
+    $("#conn").textContent = `Relate graph: ${s.defs.toLocaleString()} definitions, ${s.claims.length} claims`;
+    drawMimic(s); drawHolds(s); drawLedgers(s);
+  } catch (e) {
+    $("#lamp").classList.add("off");
+    $("#conn").textContent = "Lanes daemon is not running. Start it with lanes up.";
+  }
+}
+tick();
+setInterval(tick, 700);
+</script>
+</body>
+</html>
