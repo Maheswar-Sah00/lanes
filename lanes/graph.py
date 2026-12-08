@@ -13,7 +13,16 @@ from __future__ import annotations
 import time
 import uuid
 
+from pathlib import Path
+
 from lanes import db
+
+RULES = Path(__file__).resolve().parent.parent / "rules"
+
+
+def rule(name: str) -> str:
+    """The gate's queries live in rules/*.cypher, so judges can read and run them as is."""
+    return (RULES / f"{name}.cypher").read_text()
 
 SCHEMA = [
     "CREATE CONSTRAINT lane_name IF NOT EXISTS FOR (l:Lane) REQUIRE l.name IS UNIQUE",
@@ -78,34 +87,13 @@ def resolve(refs: list[str]) -> list[str]:
     """Reference texts -> Def keys they can mean: an exact qualified key, or a bare name defined once."""
     if not refs:
         return []
-    rows = db.run(
-        "UNWIND $refs AS r MATCH (d:Def) WHERE d.key = r OR (d.name = r AND d.unique) RETURN DISTINCT d.key AS key",
-        refs=refs,
-    )
+    rows = db.run(rule("resolve"), refs=refs)
     return [r["key"] for r in rows]
 
 
 def conflicts_for(lane: str, use_keys: list[str], change_keys: list[str]) -> list[dict]:
     """Both directions: I use what you changed; I change what you use (or also change)."""
-    return db.run(
-        """
-        CALL {
-          MATCH (o:Lane {status:'active'})-[c:CHANGES]->(d:Def)
-          WHERE o.name <> $lane AND d.key IN $uses
-          RETURN o.name AS other, d.key AS key, 'uses-changed' AS kind, c.kind AS change, c.to AS to, c.file AS file
-          UNION
-          MATCH (o:Lane {status:'active'})-[u:USES]->(d:Def)
-          WHERE o.name <> $lane AND d.key IN $changes
-          RETURN o.name AS other, d.key AS key, 'changes-used' AS kind, null AS change, null AS to, u.file AS file
-          UNION
-          MATCH (o:Lane {status:'active'})-[c:CHANGES]->(d:Def)
-          WHERE o.name <> $lane AND d.key IN $changes
-          RETURN o.name AS other, d.key AS key, 'both-change' AS kind, c.kind AS change, c.to AS to, c.file AS file
-        }
-        RETURN other, key, kind, change, to, file
-        """,
-        lane=lane, uses=use_keys, changes=change_keys,
-    )
+    return db.run(rule("collisions"), lane=lane, uses=use_keys, changes=change_keys)
 
 
 def claim(lane: str, keys: list[str]) -> dict[str, str]:
@@ -141,11 +129,7 @@ def open_hold(lane: str, other: str, key: str, kind: str, reason: str) -> str:
 
 def deadlock(lane: str) -> list[str] | None:
     """A cycle of WAITS_FOR through this lane: every lane in it is waiting on the next."""
-    rows = db.run(
-        "MATCH p = (l:Lane {name:$l})-[:WAITS_FOR*1..8]->(l) "
-        "RETURN [n IN nodes(p) | n.name] AS cycle LIMIT 1",
-        l=lane,
-    )
+    rows = db.run(rule("deadlock"), lane=lane)
     return rows[0]["cycle"] if rows else None
 
 
