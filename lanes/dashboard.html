@@ -40,6 +40,7 @@
   .t-sub { font: 400 15px var(--sans); fill: var(--mute); }
   .d-label { font: 500 19px var(--code); fill: var(--ink); }
   .d-kind { font: 400 16px var(--sans); fill: var(--mute); }
+  .tick { opacity: .45; }
   .empty { font: 400 28px var(--serif); fill: var(--mute); }
 
   main { display: grid; grid-template-columns: minmax(0, 1.35fr) minmax(0, 1fr); border-top: 1px solid var(--line); background: var(--card); }
@@ -164,15 +165,22 @@ function drawMimic(s) {
   const yOf = {}; rows.forEach((l, i) => (yOf[l.name] = y0 + i * gap));
   const mainY = y0 + (rows.length - 1) * gap + 110;
 
-  const keys = [...new Set(s.edges.map((e) => e.key)), ...s.holds.filter((h) => ["waiting", "wait", "deadlock"].includes(h.status)).map((h) => h.key)];
+  const holdBy = {};
+  s.holds.filter((h) => ["waiting", "wait", "deadlock"].includes(h.status))
+    .forEach((h) => { (holdBy[h.key] ||= { states: new Set(), lanes: new Set() }); holdBy[h.key].states.add(h.status); holdBy[h.key].lanes.add(h.lane).add(h.other); });
+
+  // A real footprint is dozens of definitions. Only the ones that matter get a labelled marker:
+  // a definition in a hold, or one two lanes meet at. The rest are ticks on the track.
+  const all = [...new Set([...s.edges.map((e) => e.key), ...Object.keys(holdBy)])];
+  const lanesAt = (k) => new Set(s.edges.filter((e) => e.key === k).map((e) => e.lane)).size;
+  const keys = all.length <= 6 ? all : all.filter((k) => holdBy[k] || lanesAt(k) > 1);
+  const minor = all.filter((k) => !keys.includes(k));
   order = order.filter((k) => keys.includes(k));
   keys.forEach((k) => order.includes(k) || order.push(k));
   const xs = {}, step = order.length > 1 ? Math.min(420, (right - left - 360) / (order.length - 1)) : 0;
   order.forEach((k, i) => (xs[k] = left + 160 + i * step));
-
-  const holdBy = {};
-  s.holds.filter((h) => ["waiting", "wait", "deadlock"].includes(h.status))
-    .forEach((h) => { (holdBy[h.key] ||= { states: new Set(), lanes: new Set() }); holdBy[h.key].states.add(h.status); holdBy[h.key].lanes.add(h.lane).add(h.other); });
+  const tickX = {}, span = right - left - 80;
+  minor.forEach((k, i) => (tickX[k] = left + 40 + (minor.length > 1 ? (i * span) / (minor.length - 1) : span / 2)));
 
   let g = `<line x1="${left}" y1="${mainY}" x2="${right}" y2="${mainY}" stroke="var(--main)" stroke-width="4" stroke-dasharray="2 10" stroke-linecap="round"/>
     <text class="t-label" x="${left - 24}" y="${mainY + 10}" text-anchor="end" style="fill:var(--main)">main</text>`;
@@ -183,6 +191,18 @@ function drawMimic(s) {
     if (landed) g += `<path d="M${end} ${y} C ${end + 90} ${y}, ${end + 60} ${mainY}, ${end + 170} ${mainY}" fill="none" stroke="var(--clear)" stroke-width="5"/>`;
     g += `<text class="t-label ${landed ? "landed" : ""}" x="${left - 24}" y="${y + 10}" text-anchor="end">${esc(l.name)}</text>`;
     if (landed) g += `<text class="t-sub" x="${left - 24}" y="${y + 32}" text-anchor="end">landed</text>`;
+    else {
+      const mine = s.edges.filter((e) => e.lane === l.name);
+      const ch = new Set(mine.filter((e) => e.rel === "CHANGES").map((e) => e.key)).size;
+      const us = new Set(mine.filter((e) => e.rel === "USES").map((e) => e.key)).size;
+      if (ch + us) g += `<text class="t-sub" x="${left - 24}" y="${y + 32}" text-anchor="end">${ch} changed · ${us} used</text>`;
+    }
+    if (!landed) s.edges.filter((e) => e.lane === l.name && tickX[e.key] !== undefined).forEach((e) => {
+      const x = tickX[e.key];
+      g += e.rel === "CHANGES"
+        ? `<rect class="tick" x="${x - 1.5}" y="${y - 9}" width="3" height="18" rx="1.5" fill="var(--track)"/>`
+        : `<circle class="tick" cx="${x}" cy="${y}" r="3.5" fill="var(--panel)" stroke="var(--track)" stroke-width="1.5"/>`;
+    });
   });
 
   // signal posts: a definition two lanes meet at
@@ -200,7 +220,7 @@ function drawMimic(s) {
 
   s.edges.forEach((e) => {
     const y = yOf[e.lane], x = xs[e.key];
-    if (y === undefined || x === undefined) return;
+    if (y === undefined || x === undefined) return;  // a tick, drawn with its track
     if (e.rel === "USES" && s.edges.some((o) => o.lane === e.lane && o.key === e.key && o.rel === "CHANGES")) return;
     if (e.rel === "CHANGES") {
       const what = e.kind === "rename" ? `renamed to ${short(e.to)}` : e.kind === "delete" ? "deleted" : "signature changed";
