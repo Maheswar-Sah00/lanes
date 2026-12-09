@@ -96,11 +96,21 @@ def land(lane, main="lanes-main"):
     import tempfile
     ident = ["-c", "user.name=lanes-demo", "-c", "user.email=demo@lanes.invalid"]
     wt = DEMO / lane
-    subprocess.run(["git", "-C", str(wt), "add", "-A", "relate"], check=True)
-    subprocess.run(["git", *ident, "-C", str(wt), "commit", "-q", "-m", f"{lane}: work"], capture_output=True)
+
+    def git(*args, cwd, check=True):
+        r = subprocess.run(["git", *ident, "-C", str(cwd), *args], capture_output=True, text=True)
+        if check and r.returncode:
+            raise RuntimeError(f"git {' '.join(args)} failed ({r.returncode}):\n{r.stdout}{r.stderr}")
+        return r
+
+    git("add", "-A", "relate", cwd=wt)
+    if git("diff", "--cached", "--quiet", cwd=wt, check=False).returncode:
+        git("commit", "-q", "-m", f"{lane}: work", cwd=wt)
     with tempfile.TemporaryDirectory() as d:
         m = Path(d) / "m"
-        subprocess.run(["git", "-C", str(DEMO / "relate"), "worktree", "add", "-q", str(m), main], check=True)
-        subprocess.run(["git", *ident, "-C", str(m), "merge", "-q", "--no-edit", lane], check=True, capture_output=True)
-        subprocess.run(["git", "-C", str(DEMO / "relate"), "worktree", "remove", "--force", str(m)], check=True)
+        git("worktree", "add", "-q", str(m), main, cwd=DEMO / "relate")
+        try:
+            git("merge", "-q", "--no-edit", lane, cwd=m)
+        finally:
+            git("worktree", "remove", "--force", str(m), cwd=DEMO / "relate", check=False)
     return call("/api/land", {"lane": lane})

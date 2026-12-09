@@ -116,4 +116,4 @@ jobs:
         run: |
           python checks/c8_extension.py | tee c8.txt && grep -q "CHECK 8: PASS" c8.txt
       - if: always()
-        run: tail -50 .lanes/daemon.log .lanes/serve.log || true
+        run: for f in .lanes/daemon.log .lanes/serve.log .lanes/events.jsonl; do echo "== $f"; tail -n 40 "$f"; done || true
