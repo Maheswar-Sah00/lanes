@@ -27,9 +27,9 @@
   .brand { display: flex; align-items: center; gap: 10px; font: 500 27px/1 var(--serif); letter-spacing: -.02em; color: var(--ink); margin: 0; }
   header p { margin: 0; color: var(--mute); font-size: 15px; padding-left: 22px; border-left: 1px solid var(--line-2); }
   .live { margin-left: auto; display: inline-flex; align-items: center; gap: 10px; border: 1px solid var(--line-2); background: var(--card); border-radius: 999px; padding: 7px 16px; font-size: 14px; color: var(--text); }
-  .lamp { width: 8px; height: 8px; border-radius: 50%; background: var(--ink); box-shadow: 0 0 0 4px #00000014; animation: breathe 2.4s ease-in-out infinite; }
+  .lamp { width: 8px; height: 8px; border-radius: 50%; background: #c9f04d; box-shadow: 0 0 0 1px #00000040, 0 0 0 5px #c9f04d40; animation: breathe 2.4s ease-in-out infinite; }
   .lamp.off { background: var(--held); box-shadow: none; animation: none; }
-  @keyframes breathe { 50% { box-shadow: 0 0 0 7px #00000008; } }
+  @keyframes breathe { 50% { box-shadow: 0 0 0 1px #00000040, 0 0 0 8px #c9f04d1a; } }
 
   #mimic { position: relative; padding: 18px 28px 6px;
     background-image: radial-gradient(circle, #00000014 1px, transparent 1.2px); background-size: 22px 22px; }
@@ -102,7 +102,7 @@
 </head>
 <body>
 <header>
-  <h1 class="brand"><svg width="22" height="22" viewBox="0 0 22 22" aria-hidden="true"><path d="M3 6h16M3 16h16" stroke="#000" stroke-width="2.4" stroke-linecap="round"/><circle cx="11" cy="11" r="3.2" fill="#000"/></svg>Lanes</h1>
+  <h1 class="brand"><svg width="22" height="22" viewBox="0 0 22 22" aria-hidden="true"><path d="M3 6h16M3 16h16" stroke="#000" stroke-width="2.4" stroke-linecap="round"/><circle cx="11" cy="11" r="3.6" fill="#c9f04d" stroke="#000" stroke-width="1.6"/></svg>Lanes</h1>
   <p>Parallel agents, one Relate graph.</p>
   <div class="live"><span class="lamp" id="lamp"></span><span id="conn">Connecting to Relate</span></div>
 </header>
