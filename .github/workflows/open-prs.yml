@@ -1,0 +1,20 @@
+name: open-prs
+# Every day, the Lanes gate over relatedb/relate's open pull requests: which pairs would
+# break main if both merged, though git merges them cleanly. The report is the run summary.
+on:
+  schedule:
+    - cron: "17 6 * * *"
+  workflow_dispatch:
+permissions:
+  contents: read
+  pull-requests: read
+jobs:
+  relate:
+    runs-on: ubuntu-24.04
+    steps:
+      - uses: actions/checkout@v4
+      - id: lanes
+        uses: ./
+        with:
+          repo: relatedb/relate
+      - run: echo "Lanes would hold ${{ steps.lanes.outputs.flagged }} pairs of open pull requests"

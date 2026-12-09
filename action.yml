@@ -1,0 +1,40 @@
+name: Lanes
+description: Find pairs of open pull requests that git would merge cleanly but that break the build together (Rust), with a Relate graph.
+branding:
+  icon: git-merge
+  color: blue
+inputs:
+  repo:
+    description: owner/name of the repository whose open pull requests to check
+    default: ${{ github.repository }}
+  base:
+    description: the branch the pull requests target
+    default: main
+  token:
+    description: a token that can read the repository's pull requests
+    default: ${{ github.token }}
+outputs:
+  flagged:
+    description: how many pairs of open pull requests would break each other
+    value: ${{ steps.run.outputs.flagged }}
+runs:
+  using: composite
+  steps:
+    - uses: actions/setup-python@v5
+      with:
+        python-version: "3.12"
+    - shell: bash
+      run: pip install -q -r "$GITHUB_ACTION_PATH/requirements.txt"
+    - shell: bash
+      run: git init -q "$RUNNER_TEMP/target"
+    - id: run
+      shell: bash
+      env:
+        GH_TOKEN: ${{ inputs.token }}
+        REPO: ${{ inputs.repo }}
+        BASE: ${{ inputs.base }}
+      run: |
+        python "$GITHUB_ACTION_PATH/lanes/cli.py" prs --repo "$REPO" --base "$BASE" \
+          --clone "$RUNNER_TEMP/target" --out "$RUNNER_TEMP/prs.rl" --json > "$RUNNER_TEMP/prs.json"
+        python "$GITHUB_ACTION_PATH/lanes/prs.py" --from-json "$RUNNER_TEMP/prs.json" --markdown >> "$GITHUB_STEP_SUMMARY"
+        echo "flagged=$(python -c "import json,sys;print(json.load(open(sys.argv[1]))['lanes_flagged_pairs'])" "$RUNNER_TEMP/prs.json")" >> "$GITHUB_OUTPUT"
