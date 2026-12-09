@@ -207,6 +207,8 @@
   #pgedges .e b { color: var(--ink); font-weight: 500; }
   #pgedges .e.hot b.rel { color: var(--signal); }
   @media (max-width: 900px) { .pg, .pgout { grid-template-columns: minmax(0, 1fr); } .pane + .pane { border-left: 0; border-top: 1px solid #222; } #pgedges { border-left: 0; border-top: 1px solid var(--line); } }
+  ::view-transition-old(root), ::view-transition-new(root) { animation: none; mix-blend-mode: normal; }
+  ::view-transition-new(root) { z-index: 2; }
   /* dark theme */
   .arch .wait-t { fill: var(--ink); } .arch .pill.go + .wait-t { fill: #000; }
   .theme { width: 42px; height: 42px; border-radius: 999px; display: grid; place-items: center; border: 1px solid var(--line-2); background: var(--card); color: var(--ink); cursor: pointer; transition: border-color .2s; }
@@ -759,9 +761,17 @@ $("#runq").addEventListener("click", () => {
   new IntersectionObserver(([e]) => { if (e.isIntersecting) loop(); else clearTimeout(timer); }, { threshold: .35 }).observe(svg);
 })();
 
-document.getElementById("theme").addEventListener("click", () => {
-  const t = document.documentElement.dataset.theme === "dark" ? "light" : "dark";
-  document.documentElement.dataset.theme = t; localStorage.setItem("lanes-theme", t);
+document.getElementById("theme").addEventListener("click", e => {
+  const root = document.documentElement;
+  const t = root.dataset.theme === "dark" ? "light" : "dark";
+  const set = () => { root.dataset.theme = t; localStorage.setItem("lanes-theme", t); };
+  if (!document.startViewTransition || matchMedia("(prefers-reduced-motion: reduce)").matches) return set();
+  // The new theme grows as a circle out of the toggle, until it covers the farthest corner.
+  const b = e.currentTarget.getBoundingClientRect(), x = b.left + b.width / 2, y = b.top + b.height / 2;
+  const r = Math.hypot(Math.max(x, innerWidth - x), Math.max(y, innerHeight - y));
+  document.startViewTransition(set).ready.then(() => root.animate(
+    { clipPath: [`circle(0px at ${x}px ${y}px)`, `circle(${r}px at ${x}px ${y}px)`] },
+    { duration: 650, easing: "cubic-bezier(.65,0,.25,1)", pseudoElement: "::view-transition-new(root)" }));
 });
 const onScroll = () => document.body.classList.toggle("scrolled", scrollY > 40);
 addEventListener("scroll", onScroll, { passive: true }); onScroll();
