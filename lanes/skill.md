@@ -5,7 +5,7 @@ description: You share this repository with other coding agents, each in its own
 
 # Working in a lane
 
-Your worktree is lane `{lane}`. Other agents work in the other lanes on the same repository at the same time. Every lane's footprint lives in one Relate graph, which you can query through the `lanes` MCP server (`read_cypher`, `get_schema`):
+Your worktree is lane `{lane}`. Other agents work in the other lanes on the same repository at the same time. Every lane's footprint lives in one Relate graph, which you can query through the `lanes` MCP server: `read_cypher` with the query as `statement` and its values as `parameters` (for example `{"me": "{lane}", "name": "RouteSink"}`), and `get_schema`.
 
 - `(:Lane {name, status})` is one agent's worktree; `status` is `active` or `landed`.
 - `(:Lane)-[:CHANGES {kind, to, file}]->(:Def)` means that lane renamed (`to` is the new name), deleted or changed the signature of the definition.
