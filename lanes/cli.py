@@ -117,6 +117,9 @@ def init(repo: str, base: str, lanes: list[str], main: str = "main") -> None:
             },
             "enableAllProjectMcpServers": True,
         }, indent=1))
+        skill = wt / ".claude" / "skills" / "lanes" / "SKILL.md"
+        skill.parent.mkdir(parents=True, exist_ok=True)
+        skill.write_text((ROOT / "lanes" / "skill.md").read_text().replace("{lane}", lane), encoding="utf-8")
         (wt / ".mcp.json").write_text(json.dumps({"mcpServers": {"lanes": {
             "type": "http", "url": f"http://127.0.0.1:{MCP}/mcp",
             "headers": {"Authorization": f"Basic {basic}"}}}}, indent=1))
