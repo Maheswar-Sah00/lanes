@@ -48,8 +48,13 @@ def claim(i):
 ts = [threading.Thread(target=claim, args=(i,)) for i in range(12)]
 [t.start() for t in ts]
 [t.join() for t in ts]
-winners = {o[1] for o in out}
-print("parallel winners:", winners, "max latency %.3fs" % max(o[2] for o in out))
-ok_b = len(winners) == 1 and db.run("MATCH (c:Claim {key:$k}) RETURN count(c) AS n", k=key)[0]["n"] == 1
+# Each caller either reads the one owner back, or is refused by Relate with a write-write
+# conflict (statements that overlap exactly, which happens on Linux). Never two owners.
+owners = {o[1] for o in out if not o[1].startswith("ERR")}
+refused = [o[1] for o in out if o[1].startswith("ERR")]
+print(f"parallel: owner(s) {owners}, {len(refused)} refused with a write-write conflict, "
+      f"max latency {max(o[2] for o in out):.3f}s")
+ok_b = (len(owners) == 1 and all("write-write conflict" in r for r in refused)
+        and db.run("MATCH (c:Claim {key:$k}) RETURN count(c) AS n", k=key)[0]["n"] == 1)
 
 print("CHECK 1:", "PASS" if ok_a and ok_b else "FAIL")
