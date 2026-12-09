@@ -27,7 +27,7 @@ Replay of Relate's own history: 980 merged pull requests that change Rust code, 
 | | Real breaks on main caught before the edit | Pairs interrupted |
 |---|---|---|
 | File locking (one lane per file) | not designed to catch them | 1,104 (10.1%) |
-| **Lanes** | **3 of 3** | **129 (1.2%)** |
+| **Lanes** | **3 of 3** | **128 (1.2%)** |
 
 Lanes catches every real break and interrupts about 8 times less often than locking files.
 
@@ -74,7 +74,7 @@ python -m venv .venv && .venv/bin/pip install -r requirements.txt   # Windows: .
 | The incident, without and with Lanes | `python lanes/cli.py demo --auto` | git merges #150 and #132 cleanly, leaving `route.rs:590` on a type that no longer exists; then the same two commits through Lanes: lane-a is held on exactly `route.rs` |
 | The dashboard | `python lanes/cli.py demo` | the same, with you deciding on http://127.0.0.1:7493 |
 | The replay numbers | `python lanes/cli.py bench` | 3 of 3 caught; 1.2% vs 10.1% interrupted |
-| The replay in a browser, nothing installed | open https://maheswar-sah00.github.io/lanes/web/ (or `python -m http.server -d web` and open http://127.0.0.1:8000) | Relate running in the page (WebAssembly) runs the gate's Cypher on each real break and on the 126 other pairs Lanes would have held |
+| The replay in a browser, nothing installed | open https://maheswar-sah00.github.io/lanes/web/ (or `python -m http.server -d web` and open http://127.0.0.1:8000) | Relate running in the page (WebAssembly) runs the gate's Cypher on each real break and on the 125 other pairs Lanes would have held |
 
 `lanes demo` clones relatedb/relate once (about 45 MB), starts `relate serve` and the Lanes daemon, and needs no agent or API key.
 

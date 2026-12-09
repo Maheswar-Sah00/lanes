@@ -81,7 +81,13 @@ def main(argv: list[str] | None = None) -> dict:
     ap.add_argument("--out", default=str(ROOT / ".lanes" / "prs.rl"))
     ap.add_argument("--json", action="store_true", help="print the result as JSON")
     ap.add_argument("--markdown", action="store_true", help="print a Markdown report (for a PR comment or CI summary)")
+    ap.add_argument("--from-json", help="render a result an earlier --json run wrote, without running again")
     a = ap.parse_args(argv)
+    sys.stdout.reconfigure(encoding="utf-8")
+    if a.from_json:
+        result = json.loads(Path(a.from_json).read_text())
+        print(markdown(result) if a.markdown else text(result))
+        return result
 
     t0 = time.time()
     from lanes.bench import Blobs

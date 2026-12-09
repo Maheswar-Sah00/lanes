@@ -115,7 +115,8 @@ def changed_rs(repo: str, a: str, b: str) -> list[str]:
 
 
 def name_index(repo: str, rev: str, cache_dir: Path) -> Counter:
-    """How many times each bare name is defined in the repo at `rev` (cached)."""
+    """How many times each bare name is defined in the repo at `rev` (cached). Modules count
+    twice, so a bare name never means a module."""
     sha = _git(repo, "rev-parse", rev).stdout.decode().strip()
     f = cache_dir / f"names-{sha[:12]}.json"
     if f.exists():
@@ -124,8 +125,10 @@ def name_index(repo: str, rev: str, cache_dir: Path) -> Counter:
     c: Counter = Counter()
     for p in files:
         if p.endswith(".rs"):
-            for key in defs(_show(repo, sha, p)):
-                c[key.split("::")[-1]] += 1
+            for key, (kind, _sig) in defs(_show(repo, sha, p)).items():
+                # A module is reached through a path (`filter::apply`), never as a bare name:
+                # counting it twice keeps a bare `filter` (an iterator's `.filter()`) off it.
+                c[key.split("::")[-1]] += 2 if kind == "mod" else 1
     cache_dir.mkdir(parents=True, exist_ok=True)
     f.write_text(json.dumps(c))
     return c
@@ -202,7 +205,8 @@ def _batch_reader(repo: str):
 
 
 def index_defs(repo: str, rev: str) -> list[dict]:
-    """Every definition at `rev`, module-qualified, with `unique` = its bare name is defined once."""
+    """Every definition at `rev`, module-qualified, with `unique` = its bare name is defined once
+    and it is not a module."""
     sha = _git(repo, "rev-parse", rev).stdout.decode().strip()
     files = _git(repo, "ls-tree", "-r", "--name-only", sha).stdout.decode().splitlines()
     read, proc = _batch_reader(repo)
@@ -215,7 +219,7 @@ def index_defs(repo: str, rev: str) -> list[dict]:
     proc.stdin.close()
     proc.wait()
     for r in rows.values():
-        r["unique"] = count[r["name"]] <= 1
+        r["unique"] = count[r["name"]] <= 1 and r["kind"] != "mod"
     return list(rows.values())
 
 
