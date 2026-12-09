@@ -48,6 +48,24 @@ relate/relate/tests/integration/profile_folded_metrics.rs: error[E0432]: unresol
 Whichever of each pair merges second, git merges cleanly and that test binary stops compiling.
 Neither is a prediction about anyone's process: the authors may already plan to rebase.
 
+## What happened next (same day)
+
+The #1375 × #1501 hold came true on Relate's main within hours:
+
+| Time (UTC, 9 Dec) | Event |
+|---|---|
+| 08:30 | This evidence is committed ([`88a3680`](https://github.com/Maheswar-Sah00/lanes/commit/88a3680)): the pair fails `cargo check` together on `common::connection` |
+| 09:31 | [#1501](https://github.com/relatedb/relate/pull/1501) merges ([`0d0a4e7`](https://github.com/relatedb/relate/commit/0d0a4e7d69)) |
+| 11:10 | [#1375](https://github.com/relatedb/relate/pull/1375) merges ([`e8af435`](https://github.com/relatedb/relate/commit/e8af435302)), after a rebase that changes exactly the line the compiler named, in `relate/relate/tests/integration/profile_folded_metrics.rs` |
+
+```diff
+- use common::connection;
++ use common::fixtures::connection;
+```
+
+Main did not break: #1375's author found the error while rebasing and fixed it by hand before merging.
+That is the step Lanes moves earlier, to the moment the import or the move is first written.
+
 ## Run it yourself
 
 ```bash

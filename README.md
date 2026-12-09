@@ -103,6 +103,8 @@ The two breaks, both `error[E0432]` in a new test file:
 - [#1375](https://github.com/relatedb/relate/pull/1375) moves the test helpers out of `common` with no re-export; [#1349](https://github.com/relatedb/relate/pull/1349) adds a test importing `common::first_column_strings` and `common::first_column_ints`.
 - The same move breaks [#1501](https://github.com/relatedb/relate/pull/1501), which imports `common::connection`.
 
+**It came true the same day.** #1501 merged at 09:31 UTC; before #1375 could merge at 11:10, it had to change exactly the line the compiler named, `use common::connection;` → `use common::fixtures::connection;` in `profile_folded_metrics.rs` ([timeline](evidence/open-prs-verified-2026-12-09#what-happened-next-same-day)). Main stayed green because the author fixed it by hand while rebasing; Lanes flags it when the import is first written.
+
 Each PR passes alone; whichever merges second, git merges it cleanly and that test binary stops compiling. Full table and every error: [evidence/open-prs-verified-2026-12-09](evidence/open-prs-verified-2026-12-09). The [open-prs workflow](.github/workflows/open-prs.yml) repeats this every day.
 
 ## Architecture
