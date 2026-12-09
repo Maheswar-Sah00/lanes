@@ -11,7 +11,7 @@ Two coding agents, two branches, one clean git merge, and main no longer compile
 1. **No install, 30 seconds:** [the replay in your browser](https://maheswar-sah00.github.io/lanes/web/). Relate runs in the page (WebAssembly) and runs the gate's Cypher on the three real breaks in Relate's own history.
 2. **The evidence, stock Relate only:** `relate -d lanes.rl "MATCH (a:PR)-[:IN]->(x:Break)<-[:IN]-(b:PR), (x)-[:FIXED_BY]->(f:PR) WHERE a.number < b.number RETURN a.number, b.number, x.key, f.number"`
 3. **The incident, without and with Lanes, 2 minutes:** `python lanes/cli.py demo --auto` (needs Python 3.11+ and git; it fetches the Relate binary itself and checks its SHA-256).
-4. **Every number re-derived on a clean machine:** the [verify workflow](https://github.com/Maheswar-Sah00/lanes/actions/workflows/verify.yml) recomputes the replay, runs a real `cargo check` of git's clean merge of #150 and #132 (it fails on `RouteSink`; with Lanes' held agent's commit it passes), and runs the live checks on Relate 1.6.0's Linux binary.
+4. **Every number re-derived on a clean machine:** the [verify workflow](https://github.com/Maheswar-Sah00/lanes/actions/workflows/verify.yml) recomputes the replay, runs a real `cargo check`: each PR compiles alone, and git's clean merge of #150 and #132 fails on `RouteSink`. With Lanes the held agent rebased onto #150 *before* merging, so the slip in its rewrite (`MatchedSink<'_>`, which takes two lifetimes) fails on its own branch instead of on main, and the compiler's one-line fix, the same line #155 changed, makes it compile. It also runs the live checks on Relate 1.6.0's Linux binary.
 5. **Relate's open pull requests today:** [evidence/open-prs-2026-12-09](evidence/open-prs-2026-12-09).
 
 ## Use case
@@ -152,7 +152,7 @@ The hook itself is a small stdlib script that forwards to the daemon, so it star
 | `checks/c3_footprints.py` | each of the three real breaks yields exactly one collision, on the definition that broke |
 | `checks/c5_live.py` | hold, wait then land then rebase, the reverse direction, deadlock, a lane that has not rebased onto a landed rename (refused at once), and a commit from an agent with no hook (refused by the pre-commit hook), through the real daemon |
 | `checks/c8_extension.py` | the extension's Cypher is the text of `rules/`; `relate run lanes` holds the #132/#150 pair, writes `COLLIDES` back, and names a deadlock |
-| `checks/c6_agents.py` | two real Claude Code agents (transcripts in [`evidence/two-agents-2026-12-09`](evidence/two-agents-2026-12-09)): lane-b renames `RouteSink`; lane-a, told nothing, is held before its first edit, waits, is told to rebase, rebases, and rewrites its method against `MatchedSink`. The merged result has no `RouteSink` left. 157 s end to end. |
+| `checks/c6_agents.py` | two real Claude Code agents (transcripts in [`evidence/two-agents-2026-12-09`](evidence/two-agents-2026-12-09)): lane-b renames `RouteSink`; lane-a, told nothing, is held before its first edit, waits, is told to rebase, rebases, and rewrites its method against `MatchedSink`. The merged result has no `RouteSink` left. 157 s end to end. CI's `cargo check` shows the rewrite still needs `MatchedSink<'_, '_>` (one line, the same as #155); the error is on lane-a's branch, not on main. |
 
 ## Related work
 
@@ -161,7 +161,7 @@ The hook itself is a small stdlib script that forwards to the daemon, so it star
 ## Limits
 
 - Rust only, one language, by design. References are matched by name and path, not by full type resolution, so a bare name defined in more than one place is never matched; that is what keeps interruptions at 1.2%, and it can miss a break through such a name.
-- "Main would not compile" is shown by checking that the merged code uses a name no longer defined. A real `cargo check` of the merge is not run here.
+- The real `cargo check` runs in CI on Linux (Rust is not installed on the machine Lanes was built on). It showed that the real agent's rewrite in check 6 still had a lifetime error: Lanes makes the agent rebase before it merges, so such an error is caught on its own branch; it does not write correct code for the agent.
 - Developed and tested on Windows 11 with Python 3.12 and Relate 1.6.0.
 
 ## Built with

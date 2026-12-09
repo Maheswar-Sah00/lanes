@@ -65,14 +65,27 @@ jobs:
           grep -E "E0412|E0422|E0433" err.txt | head
           grep -q "RouteSink" err.txt
           { echo '### Without Lanes: clean merge, `cargo check` fails'; echo '```'; grep -B2 -A6 RouteSink err.txt | head -30; echo '```'; } >> "$GITHUB_STEP_SUMMARY"
-      - name: With Lanes, the held lane rebased and rewrote its method against MatchedSink, and it compiles
+      - name: With Lanes, the held lane rebased before merging, so its own branch shows the error and main never breaks
         working-directory: demo/relate
         run: |
           git checkout -q -b with-lanes pr-150
           sed -n '/^diff --git/,$p' ../../evidence/two-agents-2026-12-09/lane-a-commit.txt | git apply -
           if grep -rn -w RouteSink --include=*.rs relate/relate-executor; then exit 1; fi
+          # The real agent's rewrite (check 6) uses MatchedSink<'_>; MatchedSink takes two lifetimes.
+          # That is an ordinary error on lane-a's own branch, which its own CI reports before it merges.
+          if cargo check -q -p relate-executor 2> err2.txt; then
+            echo "the agent's rewrite compiled; update this step"; exit 1
+          fi
+          grep -q "E0107" err2.txt && grep -q "fan_layer" err2.txt
+          { echo "### With Lanes: lane-a rebased onto #150 before merging; its own branch fails, main stays green"
+            echo '```'; grep -A8 "E0107" err2.txt | head -12; echo '```'; } >> "$GITHUB_STEP_SUMMARY"
+      - name: The one-line fix the compiler suggests (the same line #155 changed) makes lane-a compile
+        working-directory: demo/relate
+        run: |
+          sed -i "s/out: &mut MatchedSink<'_>)/out: \&mut MatchedSink<'_, '_>)/" relate/relate-executor/src/exec/gpm/shortest_route/route.rs
+          git diff --stat
           cargo check -q -p relate-executor
-          echo "### With Lanes: the agent's rebased commit compiles" >> "$GITHUB_STEP_SUMMARY"
+          echo "### With the compiler's suggested fix (the line #155 changed on main), lane-a compiles on top of #150" >> "$GITHUB_STEP_SUMMARY"
 
   live:
     runs-on: ubuntu-24.04
