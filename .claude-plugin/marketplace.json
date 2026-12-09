@@ -1,0 +1,14 @@
+{
+  "name": "lanes",
+  "owner": {
+    "name": "Maheswar-Sah00"
+  },
+  "description": "Lanes: one Relate graph shared by parallel coding agents, so an edit that would break another agent's branch is held before it is written.",
+  "plugins": [
+    {
+      "name": "lanes",
+      "source": "./",
+      "description": "Hold the edit that would break another agent's lane, before it is written (Rust, Relate)."
+    }
+  ]
+}

@@ -295,9 +295,14 @@ class Handler(BaseHTTPRequestHandler):
     def do_POST(self):
         try:
             body = self._json()
-            if self.path == "/hook/pre":
+            path, _, query = self.path.partition("?")
+            if path.startswith("/hook/") and "registered=1" in query:
+                lane, _root = lane_of(body.get("cwd", "."))
+                if not graph.lane_exists(lane):  # the plugin's hook, outside any lane
+                    return self._send(200, {})
+            if path == "/hook/pre":
                 return self._send(200, pre(body))
-            if self.path == "/hook/post":
+            if path == "/hook/post":
                 return self._send(200, post(body))
             if self.path == "/api/check":
                 return self._send(200, check(body))

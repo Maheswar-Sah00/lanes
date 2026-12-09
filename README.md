@@ -109,6 +109,13 @@ cd path/to/lane-a && claude                             # and in another termina
 python lanes/cli.py land lane-b                          # after lane-b's branch is merged
 ```
 
+Or install the hooks and the skill once, as a Claude Code plugin, instead of per worktree (they act only in worktrees `lanes init` registered, and stay silent elsewhere):
+
+```
+/plugin marketplace add Maheswar-Sah00/lanes
+/plugin install lanes@lanes
+```
+
 `init` writes each worktree's `.claude/settings.json` (a `PreToolUse` hook on edits, a `PostToolUse` hook on edits and shell commands), `.mcp.json` (Relate's MCP surface) and a `lanes` skill ([`lanes/skill.md`](lanes/skill.md)) that tells the agent how to ask the graph "who uses this?" before it renames something. All are excluded from git; one `pre-commit` hook covers every worktree.
 
 ## Where the data lives

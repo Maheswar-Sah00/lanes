@@ -33,11 +33,15 @@ def forward(path: str, body: bytes, timeout: float) -> bytes:
 
 def main() -> None:
     mode = sys.argv[1] if len(sys.argv) > 1 else "pre"
+    # --plugin: installed for every project through the Claude Code plugin, so act only in
+    # worktrees `lanes init` registered, and stay silent where no daemon runs.
+    plugin = "--plugin" in sys.argv[2:]
     body = sys.stdin.buffer.read()
     try:
-        out = forward(f"/hook/{mode}", body, timeout=590 if mode == "pre" else 30)
+        out = forward(f"/hook/{mode}" + ("?registered=1" if plugin else ""), body,
+                      timeout=590 if mode == "pre" else 30)
     except Exception as e:  # fail open, but say so
-        if mode == "pre":
+        if mode == "pre" and not plugin:
             print(json.dumps({"systemMessage": f"Lanes daemon unreachable ({e.__class__.__name__}); edit not checked."}))
         return
     if out.strip() and out.strip() != b"{}":
