@@ -212,9 +212,12 @@ def markdown(rows: list, prs: dict) -> str:
         first = ""
         if r.get("errors"):
             e = next((e for e in r["errors"] if e["names_key"]), r["errors"][0])
-            first = f"`{e['file'].split('/')[-1]}`: error{('[' + e['code'] + ']') if e['code'] else ''}: {e['message']}"
+            msg = e["message"] if len(e["message"]) < 120 else e["message"][:117].rsplit(",", 1)[0] + ", …"
+            first = f"`{e['file'].split('/')[-1]}`: error{('[' + e['code'] + ']') if e['code'] else ''}: {msg}"
         elif r["verdict"] == "conflict":
             first = "git conflict in " + ", ".join(f"`{c.split('/')[-1]}`" for c in r["conflicts"])
+        elif r.get("why"):
+            first = r["why"].split(":")[0]
         first = first.replace("|", "\\|")
         out.append(f"| {link} | **{r['verdict']}** | {first} |")
     return "\n".join(out)
