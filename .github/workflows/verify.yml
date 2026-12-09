@@ -5,6 +5,7 @@ name: verify
 #   compile  a real `cargo check`: git's clean merge of #150 and #132 does not compile;
 #            the lane held by Lanes, after its rebase and rewrite, does
 #   live     the real `relate serve` 1.6.0 binary: claims, contention, hold/wait/land/refuse/deadlock
+#   portable unit tests, the demo and the live tests again on macOS and Windows
 
 on:
   push:
@@ -88,6 +89,32 @@ jobs:
           git diff --stat
           cargo check -q -p relate-executor
           echo "### With the compiler's suggested fix (the line #155 changed on main), lane-a compiles on top of #150" >> "$GITHUB_STEP_SUMMARY"
+
+  portable:
+    # Lanes is Python plus the Relate release binary, so the same gate runs on every developer machine.
+    strategy:
+      fail-fast: false
+      matrix:
+        os: [macos-15, windows-2025]
+    runs-on: ${{ matrix.os }}
+    defaults:
+      run: { shell: bash }
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with: { python-version: "3.12" }
+      - run: pip install -r requirements.txt
+      - name: Unit tests
+        run: python -m pytest -v
+      - name: Relate 1.6.0 for this OS, checksum pinned
+        env: { GH_TOKEN: "${{ github.token }}" }
+        run: python lanes/cli.py get-relate
+      - name: The demo, end to end
+        run: python lanes/demo.py --auto --no-browser | tee demo.txt && grep -q "HELD before it is written" demo.txt
+      - name: Live tests
+        run: set -o pipefail; python -m pytest -m live -v -rA | tee -a "$GITHUB_STEP_SUMMARY"
+      - if: always()
+        run: for f in .lanes/daemon.log .lanes/serve.log; do echo "== $f"; tail -n 40 "$f"; done || true
 
   live:
     runs-on: ubuntu-24.04
