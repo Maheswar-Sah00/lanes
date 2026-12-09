@@ -7,137 +7,186 @@
 <meta name="description" content="Three clean git merges broke Relate's main branch. Relate, running in this page, shows Lanes would have held each one before the edit.">
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
-<link href="https://fonts.googleapis.com/css2?family=Barlow+Condensed:wght@500;600;700&family=Barlow:wght@400;500;600&family=JetBrains+Mono:wght@500&display=swap" rel="stylesheet">
+<link href="https://fonts.googleapis.com/css2?family=Newsreader:opsz,wght@6..72,400;6..72,500&family=Geist:wght@400;500;600&family=Geist+Mono:wght@400;500&display=swap" rel="stylesheet">
 <style>
   :root {
-    --panel: #2c3a41; --panel-deep: #233037; --rule: #41525a;
-    --track: #e9e4d6; --dim: #8fa0a6; --held: #e5483c; --wait: #f0a63a; --clear: #55b87d;
-    --sans: "Barlow", system-ui, sans-serif; --cond: "Barlow Condensed", "Arial Narrow", sans-serif;
-    --code: "JetBrains Mono", ui-monospace, Consolas, monospace;
+    --bg: #fbfbf9; --card: #ffffff; --soft: #f2f2ef; --line: #e7e7e3; --line-2: #d6d6d1;
+    --ink: #000000; --text: #1c1c1c; --mute: #6e6e6a; --faint: #a3a39e; --signal: #e0362c;
+    --serif: "Newsreader", Georgia, serif; --sans: "Geist", system-ui, sans-serif; --code: "Geist Mono", ui-monospace, Consolas, monospace;
   }
   * { box-sizing: border-box; }
-  body { margin: 0; background: var(--panel); color: var(--track); font: 400 17px/1.5 var(--sans); }
-  a { color: var(--track); text-underline-offset: 3px; }
-  a:focus-visible, button:focus-visible, select:focus-visible, textarea:focus-visible { outline: 3px solid var(--wait); outline-offset: 2px; }
-  code, .mono { font-family: var(--code); font-size: .92em; }
-  .wrap { max-width: 1180px; margin: 0 auto; padding: 0 32px; }
-  header { border-bottom: 1px solid var(--rule); }
-  header .wrap { display: flex; align-items: baseline; gap: 24px; padding-top: 22px; padding-bottom: 14px; flex-wrap: wrap; }
-  header h1 { font: 700 40px/1 var(--cond); margin: 0; }
-  header p { margin: 0; color: var(--dim); }
-  .status { margin-left: auto; display: flex; gap: 10px; align-items: center; color: var(--dim); font-size: 15px; }
-  .lamp { width: 11px; height: 11px; border-radius: 50%; background: var(--wait); box-shadow: 0 0 9px var(--wait); }
-  .lamp.on { background: var(--clear); box-shadow: 0 0 9px var(--clear); }
-  .lamp.off { background: var(--held); box-shadow: 0 0 9px var(--held); }
+  html { scroll-behavior: smooth; }
+  body { margin: 0; background: var(--bg); color: var(--text); font: 400 16px/1.55 var(--sans); -webkit-font-smoothing: antialiased; }
+  a { color: inherit; text-underline-offset: 3px; text-decoration-color: var(--line-2); }
+  a:hover { text-decoration-color: var(--ink); }
+  :focus-visible { outline: 2px solid var(--ink); outline-offset: 3px; }
+  code, .mono { font-family: var(--code); font-size: .9em; }
+  .wrap { max-width: 1200px; margin: 0 auto; padding: 0 32px; }
 
-  .lede { padding: 36px 0 8px; }
-  .lede h2 { font: 600 46px/1.05 var(--cond); margin: 0 0 14px; max-width: 22ch; }
-  .lede p { max-width: 68ch; margin: 0 0 10px; color: #cfd6d6; }
+  nav { border-bottom: 1px solid var(--line); background: color-mix(in srgb, var(--bg) 85%, transparent); backdrop-filter: blur(10px); position: sticky; top: 0; z-index: 5; }
+  nav .wrap { display: flex; align-items: center; gap: 36px; height: 68px; }
+  .brand { display: flex; align-items: center; gap: 10px; font: 500 25px/1 var(--serif); letter-spacing: -.02em; text-decoration: none; color: var(--ink); }
+  .links { display: flex; gap: 28px; font-size: 14.5px; color: var(--mute); }
+  .links a { text-decoration: none; } .links a:hover { color: var(--ink); }
+  .nav-r { margin-left: auto; display: flex; gap: 10px; align-items: center; }
+  .btn { display: inline-flex; align-items: center; gap: 8px; height: 42px; padding: 0 20px; border-radius: 10px; font: 500 15px var(--sans); text-decoration: none; border: 0; cursor: pointer; }
+  .btn.dark { background: var(--ink); color: #fff; }
+  .btn.dark:hover { background: #2a2a2a; }
 
-  .picker { display: flex; gap: 14px; flex-wrap: wrap; padding: 22px 0 6px; align-items: stretch; }
-  .break {
-    text-align: left; background: var(--panel-deep); color: var(--track); border: 2px solid var(--rule);
-    padding: 14px 18px; cursor: pointer; font: inherit; border-radius: 3px; min-width: 250px; flex: 1;
+  .hero { text-align: center; padding: 104px 0 64px; position: relative; }
+  .hero::before { content: ""; position: absolute; inset: 0 -32px; z-index: -1;
+    background-image: linear-gradient(var(--line) 1px, transparent 1px), linear-gradient(90deg, var(--line) 1px, transparent 1px);
+    background-size: 56px 56px; background-position: center top;
+    -webkit-mask-image: radial-gradient(ellipse 60% 70% at 50% 35%, #000 10%, transparent 75%); mask-image: radial-gradient(ellipse 60% 70% at 50% 35%, #000 10%, transparent 75%); }
+  .hero h1, .hero p, .chip { position: relative; }
+  .hero h1 { font: 400 clamp(52px, 7.4vw, 96px)/.98 var(--serif); letter-spacing: -.035em; color: var(--ink); margin: 0 auto 22px; max-width: 12ch; }
+  .hero p { font-size: 20px; color: var(--mute); margin: 0 auto 30px; max-width: 40ch; }
+  .chip { display: inline-flex; align-items: center; gap: 10px; border: 1px solid var(--line-2); background: var(--card); border-radius: 999px; padding: 7px 16px; font-size: 14px; color: var(--text); }
+  .chip .sep { width: 1px; height: 14px; background: var(--line-2); }
+  .lamp { width: 8px; height: 8px; border-radius: 50%; background: var(--faint); flex: none; }
+  .lamp.on { background: var(--ink); box-shadow: 0 0 0 4px #00000014; animation: pulse 2.4s ease-in-out infinite; }
+  .lamp.off { background: var(--signal); }
+  @keyframes pulse { 50% { box-shadow: 0 0 0 7px #00000008; } }
+
+  .window { background: var(--card); border: 1px solid var(--line-2); border-radius: 16px; overflow: hidden;
+    box-shadow: 0 40px 80px -30px #00000033, 0 12px 24px -12px #0000001f; }
+  .bar { display: flex; align-items: center; gap: 14px; height: 46px; padding: 0 16px; background: #0d0d0d; color: #cfcfcf; font-size: 13px; }
+  .dots { display: flex; gap: 7px; min-width: 120px; } .dots i { width: 11px; height: 11px; border-radius: 50%; background: #3a3a3a; }
+  .addr { flex: 1; max-width: 460px; margin: 0 auto; background: #1f1f1f; border-radius: 7px; padding: 5px 12px; color: #9a9a9a; font: 400 12.5px var(--code); text-align: center; }
+  .bar .st { display: flex; gap: 8px; align-items: center; color: #9a9a9a; font: 400 12px var(--code); min-width: 120px; justify-content: flex-end; }
+  .bar .lamp.on { background: #fff; box-shadow: 0 0 0 4px #ffffff1a; }
+
+  .tabs { display: flex; gap: 8px; padding: 18px 22px; border-bottom: 1px solid var(--line); flex-wrap: wrap; align-items: center; }
+  .tab { display: inline-flex; gap: 8px; height: 38px; align-items: center; padding: 0 16px; border-radius: 999px; border: 1px solid var(--line-2); background: var(--card); font: 500 14.5px var(--sans); color: var(--text); cursor: pointer; transition: background .15s, color .15s; }
+  .tab:hover { border-color: var(--ink); }
+  .tab small { color: var(--mute); font: 400 12.5px var(--code); }
+  .tab[aria-pressed="true"] { background: var(--ink); color: #fff; border-color: var(--ink); }
+  .tab[aria-pressed="true"] small { color: #a8a8a8; }
+  select { margin-left: auto; height: 38px; border-radius: 999px; border: 1px solid var(--line-2); background: var(--card); color: var(--mute); padding: 0 14px; font: 400 14px var(--sans); max-width: 240px; }
+
+  .stage { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1.25fr); min-height: 440px; }
+  .side { padding: 30px 34px 34px; text-align: left; }
+  .side + .side { border-left: 1px solid var(--line); background: #fdfdfc; }
+  .eyebrow { font-size: 13.5px; color: var(--mute); margin: 0 0 16px; }
+  .verdict { font: 400 38px/1.05 var(--serif); letter-spacing: -.025em; color: var(--ink); margin: 0 0 24px; }
+  .mark { display: inline-block; width: 10px; height: 10px; border-radius: 50%; background: var(--signal); vertical-align: middle; margin-right: 12px; position: relative; top: -4px; }
+  .mark.ok { background: var(--ink); box-shadow: 0 0 0 4px #00000012; }
+  .prs { list-style: none; padding: 0; margin: 0 0 18px; }
+  .prs li { display: flex; gap: 12px; padding: 12px 0; border-top: 1px solid var(--line); font-size: 15px; }
+  .prs li span { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+  .prs li:last-child { border-bottom: 1px solid var(--line); }
+  .prs a { font: 500 13.5px var(--code); color: var(--ink); min-width: 48px; text-decoration: none; padding-top: 2px; }
+  .note { color: var(--mute); font-size: 14.5px; margin: 0; }
+  svg.lanes { width: 100%; height: auto; display: block; margin: 0 0 14px; }
+  .t-label { font: 500 13px var(--code); fill: var(--mute); }
+  .d-label { font: 500 14px var(--code); fill: var(--ink); }
+  .d-kind { font: 400 13px var(--sans); fill: var(--mute); }
+  table { border-collapse: collapse; width: 100%; font-size: 14px; }
+  th, td { text-align: left; padding: 9px 12px 9px 0; border-bottom: 1px solid var(--line); vertical-align: top; }
+  th { color: var(--mute); font-weight: 400; font-size: 13px; }
+  details { margin-top: 16px; }
+  summary { cursor: pointer; color: var(--mute); font-size: 14px; list-style: none; }
+  summary::-webkit-details-marker { display: none; }
+  summary::before { content: "+ "; font-family: var(--code); }
+  details[open] summary::before { content: "− "; }
+  pre.q { background: #0d0d0d; color: #e9e9e9; border-radius: 10px; padding: 16px 18px; overflow-x: auto; font: 400 13px/1.6 var(--code); margin: 10px 0 0; white-space: pre-wrap; }
+
+  .numbers { display: grid; grid-template-columns: repeat(3, 1fr); margin: 88px 0 0; border-top: 1px solid var(--line); border-bottom: 1px solid var(--line); }
+  .num { padding: 34px 8px 30px; text-align: center; }
+  .num + .num { border-left: 1px solid var(--line); }
+  .num b { display: block; font: 400 56px/1 var(--serif); letter-spacing: -.03em; color: var(--ink); margin-bottom: 10px; }
+  .num span { color: var(--mute); font-size: 15px; }
+  .num em { font-style: normal; color: var(--faint); font-size: .5em; letter-spacing: 0; margin-left: 6px; }
+
+  .section { padding: 110px 0 40px; }
+  .section h2 { font: 400 clamp(40px, 5vw, 64px)/1 var(--serif); letter-spacing: -.03em; color: var(--ink); margin: 0 0 14px; }
+  .section > p { color: var(--mute); font-size: 18px; margin: 0 0 34px; }
+  .console { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); }
+  .console .in { background: #0d0d0d; padding: 20px; display: flex; flex-direction: column; gap: 14px; }
+  textarea { flex: 1; width: 100%; min-height: 200px; background: transparent; color: #ededed; border: 0; resize: vertical; font: 400 14px/1.6 var(--code); }
+  textarea:focus-visible { outline: 1px solid #555; }
+  .run { align-self: flex-start; background: #fff; color: #000; }
+  .run:hover { background: #e6e6e6; }
+  #out { padding: 20px 24px; overflow-x: auto; min-height: 240px; }
+  #out:empty::before { content: "Results appear here."; color: var(--faint); }
+  .err { color: var(--signal); }
+
+  footer { margin-top: 90px; border-top: 1px solid var(--line); }
+  footer .wrap { display: flex; align-items: center; height: 84px; gap: 20px; color: var(--mute); font-size: 14px; }
+  footer .wrap > :last-child { margin-left: auto; }
+
+  @media (max-width: 900px) {
+    .links { display: none; }
+    .stage, .console { grid-template-columns: minmax(0, 1fr); }
+    .side + .side { border-left: 0; border-top: 1px solid var(--line); }
+    .numbers { grid-template-columns: 1fr; } .num + .num { border-left: 0; border-top: 1px solid var(--line); }
+    select { margin-left: 0; max-width: 100%; }
+    .wrap { padding: 0 18px; }
+    .hero { padding: 64px 0 44px; } .hero p { font-size: 17px; }
+    .chip { flex-wrap: wrap; justify-content: center; border-radius: 14px; } .chip .sep { display: none; }
+    .addr, .dots { display: none; } .bar .st { min-width: 0; margin-left: auto; }
+    .side { padding: 24px 20px; } .verdict { font-size: 30px; }
+    .stage .side > div { overflow-x: auto; }
+    .btn { height: 38px; padding: 0 14px; font-size: 14px; }
   }
-  .break b { display: block; font: 600 24px/1.1 var(--cond); }
-  .break span { color: var(--dim); font-size: 15px; }
-  .break[aria-pressed="true"] { border-color: var(--held); }
-  .others { display: flex; gap: 10px; align-items: center; color: var(--dim); font-size: 15px; padding: 6px 0 0; }
-  select { background: var(--panel-deep); color: var(--track); border: 1px solid var(--rule); padding: 6px 8px; font: 500 15px var(--sans); max-width: 520px; }
-
-  .stage { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); gap: 0; margin-top: 22px; border: 1px solid var(--rule); }
-  .side { padding: 20px 24px 24px; }
-  .side + .side { border-left: 1px solid var(--rule); }
-  .side h3 { font: 600 26px/1.1 var(--cond); margin: 0 0 4px; }
-  .side .sub { color: var(--dim); margin: 0 0 16px; font-size: 15px; }
-  .verdict { font: 600 30px/1.15 var(--cond); margin: 0 0 10px; }
-  .verdict.bad { color: var(--held); }
-  .verdict.good { color: var(--clear); }
-  .pr { margin: 0 0 8px; }
-  .pr a { font-weight: 600; }
-  svg { width: 100%; height: auto; display: block; margin: 8px 0 4px; }
-  .t-label { font: 600 22px var(--cond); fill: var(--track); }
-  .d-label { font: 500 15px var(--code); fill: var(--track); }
-  .d-kind { font: 500 13px var(--sans); fill: var(--dim); }
-  pre.q { background: var(--panel-deep); border-left: 4px solid var(--rule); padding: 12px 14px; overflow-x: auto; font: 500 13.5px/1.45 var(--code); margin: 12px 0 8px; white-space: pre-wrap; }
-  table { border-collapse: collapse; width: 100%; font-size: 15px; }
-  th, td { text-align: left; padding: 5px 10px 5px 0; border-bottom: 1px solid var(--rule); vertical-align: top; }
-  th { color: var(--dim); font-weight: 500; }
-
-  .console { margin: 34px 0 20px; }
-  .console h3 { font: 600 26px var(--cond); margin: 0 0 6px; }
-  .console p { color: var(--dim); margin: 0 0 10px; }
-  textarea { width: 100%; min-height: 90px; background: var(--panel-deep); color: var(--track); border: 1px solid var(--rule); padding: 12px; font: 500 14px/1.45 var(--code); }
-  .run { margin-top: 10px; font: 600 19px var(--cond); padding: 8px 18px; background: transparent; color: var(--clear); border: 2px solid var(--clear); border-radius: 3px; cursor: pointer; }
-  #out { margin-top: 12px; overflow-x: auto; }
-  .err { color: var(--held); }
-
-  footer { border-top: 1px solid var(--rule); background: var(--panel-deep); margin-top: 30px; }
-  footer .wrap { display: flex; gap: 44px; flex-wrap: wrap; align-items: baseline; padding-top: 18px; padding-bottom: 22px; }
-  .stat { font: 600 32px var(--cond); }
-  .stat span { font: 400 16px var(--sans); color: var(--dim); margin-left: 8px; }
-  footer .src { margin-left: auto; color: var(--dim); font-size: 15px; }
-  @media (max-width: 860px) {
-    .stage { grid-template-columns: 1fr; }
-    .side + .side { border-left: 0; border-top: 1px solid var(--rule); }
-    .lede h2 { font-size: 36px; }
-  }
-  code, .mono, pre, pre.q, textarea, .d-label, svg text { font-variant-ligatures: none; font-feature-settings: "liga" 0, "calt" 0; }
+  @media (prefers-reduced-motion: reduce) { .lamp.on { animation: none; } html { scroll-behavior: auto; } }
+  code, .mono, pre, textarea, svg text { font-variant-ligatures: none; }
 </style>
 </head>
 <body>
-<header>
+<nav>
   <div class="wrap">
-    <h1>Lanes</h1>
-    <p>Relate's own history, replayed in your browser.</p>
-    <div class="status"><span class="lamp" id="lamp"></span><span id="status">Loading Relate (WebAssembly, about 10 MB)</span></div>
+    <a class="brand" href="./" aria-label="Lanes home">
+      <svg width="22" height="22" viewBox="0 0 22 22" aria-hidden="true"><path d="M3 6h16M3 16h16" stroke="#000" stroke-width="2.4" stroke-linecap="round"/><circle cx="11" cy="11" r="3.2" fill="#000"/></svg>Lanes</a>
+    <div class="links"><a href="#replay">Replay</a><a href="#query">Query</a><a href="https://github.com/Maheswar-Sah00/lanes#judges-start-here">Docs</a></div>
+    <div class="nav-r"><a class="btn dark" href="https://github.com/Maheswar-Sah00/lanes">View on GitHub</a></div>
   </div>
-</header>
+</nav>
 
 <main class="wrap">
-  <section class="lede">
-    <h2>Git merged these pull requests cleanly. Relate's main branch stopped compiling three times.</h2>
-    <p>Each time, one PR renamed or reshaped a definition while another PR, open at the same time, started using the old one. The lines did not overlap, so git saw nothing wrong.</p>
-    <p>Relate is running in this page. It holds every PR pair Lanes would have stopped, and the gate's own Cypher runs here when you pick one.</p>
-  </section>
+  <header class="hero">
+    <h1>Clean merge. Broken main.</h1>
+    <p>Lanes stops a coding agent's edit that would break another branch, before the edit is written.</p>
+    <span class="chip"><span class="lamp" id="lamp"></span><span id="status">Starting Relate in your browser</span><span class="sep"></span>Built on Relate by Neo4j</span>
+  </header>
 
-  <section aria-label="Pick a merge that broke main">
-    <div class="picker" id="breaks"></div>
-    <div class="others"><label for="pairs">Or another pair Lanes would have held:</label><select id="pairs"><option value="">Loading</option></select></div>
-  </section>
-
-  <section class="stage" aria-live="polite">
-    <div class="side">
-      <h3>With git alone</h3>
-      <p class="sub">Each branch is correct on its own.</p>
-      <div id="git"></div>
-    </div>
-    <div class="side">
-      <h3>With Lanes</h3>
-      <p class="sub">The gate's query, run by Relate in this page.</p>
-      <div id="lanes"></div>
+  <section class="window" id="replay" aria-label="Replay of Relate's pull requests">
+    <div class="bar"><div class="dots"><i></i><i></i><i></i></div><div class="addr">relatedb/relate · pull requests</div><div class="st" id="graphsize"></div></div>
+    <div class="tabs" id="breaks"><select id="pairs" aria-label="Other pairs Lanes would hold"><option value="">Loading</option></select></div>
+    <div class="stage" aria-live="polite">
+      <div class="side"><p class="eyebrow">Git alone</p><div id="git"></div></div>
+      <div class="side"><p class="eyebrow">With Lanes</p><div id="lanes"></div></div>
     </div>
   </section>
 
-  <section class="console">
-    <h3>Ask the graph yourself</h3>
-    <p>Labels: <code>PR</code>, <code>Def</code>, <code>Break</code>. Relationships: <code>CHANGES</code>, <code>USES</code>, <code>COLLIDES</code>, <code>IN</code>, <code>FIXED_BY</code>.</p>
-    <textarea id="cypher" spellcheck="false" aria-label="Cypher query">MATCH (d:Def)<-[c:CHANGES]-(p:PR)
+  <section class="numbers" aria-label="Replay results">
+    <div class="num"><b id="n1">3 / 3</b><span>real breaks held</span></div>
+    <div class="num"><b id="n2">1.2%</b><span>of PR pairs paused, against 10.1% for file locks</span></div>
+    <div class="num"><b id="n3">980</b><span>merged PRs replayed</span></div>
+  </section>
+
+  <section class="section" id="query">
+    <h2>Ask the graph.</h2>
+    <p>Every PR, definition and collision, in Relate. Write Cypher.</p>
+    <div class="window">
+      <div class="console">
+        <div class="in">
+          <textarea id="cypher" spellcheck="false" aria-label="Cypher query">MATCH (d:Def)<-[:CHANGES]-(p:PR)
 WITH d, count(p) AS changed_by
 MATCH (d)<-[:USES]-(u:PR)
-RETURN d.key AS definition, changed_by, count(u) AS used_by
+RETURN d.key AS definition, changed_by,
+       count(u) AS used_by
 ORDER BY changed_by + used_by DESC LIMIT 8</textarea>
-    <button class="run" id="runq">Run query</button>
-    <div id="out"></div>
+          <button class="btn run" id="runq">Run query</button>
+        </div>
+        <div id="out"></div>
+      </div>
+    </div>
   </section>
 </main>
 
 <footer>
-  <div class="wrap">
-    <div class="stat" id="s1">3 of 3<span>real breaks held before the edit</span></div>
-    <div class="stat" id="s2">1.2%<span>of overlapping PR pairs interrupted, against 10.1% for file locks</span></div>
-    <div class="src"><a href="https://github.com/Maheswar-Sah00/lanes">Source and full replay (lanes.rl)</a></div>
-  </div>
+  <div class="wrap"><span>Lanes</span><span>Replay of Relate's merged PRs, data in <code>lanes.rl</code></span><a href="https://github.com/Maheswar-Sah00/lanes">Source</a></div>
 </footer>
 
 <script type="module">
@@ -145,6 +194,7 @@ const $ = (s) => document.querySelector(s);
 const esc = (s) => String(s ?? "").replace(/[&<>"']/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c]));
 const short = (k) => String(k || "").split("::").pop();
 const pr = (n) => `<a href="https://github.com/relatedb/relate/pull/${n}" target="_blank" rel="noopener">#${n}</a>`;
+const kind = (r) => r.change === "rename" ? `renamed to ${short(r.renamed_to)}` : r.change === "delete" ? "deleted" : "signature changed";
 let db, data, titles = {};
 
 const GATE = `MATCH (x:PR {number: $a})-[c:CHANGES]->(d:Def)<-[u:USES]-(y:PR {number: $b})
@@ -178,10 +228,13 @@ async function boot() {
     const [{ r }] = q("MATCH ()-[e]->() RETURN count(e) AS r");
     data.prs.forEach((p) => (titles[p.n] = p.title.replace(/\s*\(#\d+\)\s*$/, "")));
     $("#lamp").classList.add("on");
-    $("#status").textContent = `Relate is running in this page: ${n} nodes, ${r} relationships`;
+    $("#status").textContent = "Relate running in this page";
+    $("#graphsize").innerHTML = `<span class="lamp on"></span>${n.toLocaleString()} nodes · ${r.toLocaleString()} edges`;
     const s = data.stats;
-    $("#s2").innerHTML = `${(100 * s.lanes / s.pairs).toFixed(1)}%<span>of ${s.pairs.toLocaleString()} overlapping PR pairs interrupted, against ${(100 * s.file_lock / s.pairs).toFixed(1)}% for file locks</span>`;
-    $("#s1").innerHTML = `${s.caught} of ${s.breaks}<span>real breaks held before the edit, replaying ${s.prs} PRs</span>`;
+    $("#n1").textContent = `${s.caught} / ${s.breaks}`;
+    $("#n2").textContent = `${(100 * s.lanes / s.pairs).toFixed(1)}%`;
+    $("#n2").nextElementSibling.textContent = `of PR pairs paused, against ${(100 * s.file_lock / s.pairs).toFixed(1)}% for file locks`;
+    $("#n3").textContent = s.prs.toLocaleString();
     renderPicker();
     const pick = new URLSearchParams(location.search).get("pair");
     if (pick) { const [a, b] = pick.split(",").map(Number); show(a, b); } else show(data.breaks[0].a, data.breaks[0].b);
@@ -192,57 +245,55 @@ async function boot() {
 }
 
 function renderPicker() {
-  $("#breaks").innerHTML = data.breaks.map((b) => `<button class="break" data-a="${b.a}" data-b="${b.b}" aria-pressed="false">
-      <b>#${b.a} and #${b.b}</b><span><code>${esc(short(b.key))}</code>, fixed by #${b.fix}</span></button>`).join("");
-  $("#breaks").querySelectorAll("button").forEach((btn) => btn.addEventListener("click", () => show(+btn.dataset.a, +btn.dataset.b)));
+  const sel = $("#pairs");
+  sel.insertAdjacentHTML("beforebegin", data.breaks.map((b) =>
+    `<button class="tab" data-a="${b.a}" data-b="${b.b}" aria-pressed="false">#${b.a} × #${b.b} <small>${esc(short(b.key))}</small></button>`).join(""));
+  document.querySelectorAll(".tab").forEach((btn) => btn.addEventListener("click", () => show(+btn.dataset.a, +btn.dataset.b)));
   const pairs = q("MATCH (a:PR)-[c:COLLIDES]->(b:PR) WHERE NOT c.real RETURN a.number AS a, b.number AS b, collect(c.key) AS keys ORDER BY a, b");
-  $("#pairs").innerHTML = `<option value="">${pairs.length} more pairs</option>` +
-    pairs.map((p) => `<option value="${p.a},${p.b}">#${p.a} and #${p.b}: ${esc(p.keys.map(short).join(", "))}</option>`).join("");
-  $("#pairs").addEventListener("change", (e) => { if (e.target.value) { const [a, b] = e.target.value.split(","); show(+a, +b); } });
+  sel.innerHTML = `<option value="">${pairs.length} more held pairs</option>` +
+    pairs.map((p) => `<option value="${p.a},${p.b}">#${p.a} × #${p.b}: ${esc(p.keys.map(short).join(", "))}</option>`).join("");
+  sel.addEventListener("change", (e) => { if (e.target.value) { const [a, b] = e.target.value.split(","); show(+a, +b); } });
 }
 
-function diagram(rows, a, b) {
-  const hit = rows[0];
-  const changer = hit.changed_in, user = hit.used_in;
+function diagram(hit) {
   const name = short(hit.definition);
-  const what = hit.change === "rename" ? `renamed to ${short(hit.renamed_to)}` : hit.change === "delete" ? "deleted" : "signature changed";
-  return `<svg viewBox="0 0 560 200" role="img" aria-label="#${changer} changes ${esc(name)} while #${user} starts using it">
-    <text class="t-label" x="70" y="62" text-anchor="end">#${changer}</text>
-    <line x1="86" y1="55" x2="540" y2="55" stroke="var(--track)" stroke-width="6" stroke-linecap="round"/>
-    <rect x="287" y="42" width="26" height="26" fill="var(--panel)" stroke="var(--wait)" stroke-width="4"/>
-    <text class="d-label" x="324" y="40">${esc(name)}</text><text class="d-kind" x="324" y="84">${esc(what)}</text>
-    <text class="t-label" x="70" y="157" text-anchor="end">#${user}</text>
-    <line x1="86" y1="150" x2="540" y2="150" stroke="var(--track)" stroke-width="6" stroke-linecap="round"/>
-    <circle cx="300" cy="150" r="11" fill="var(--track)"/>
-    <text class="d-label" x="324" y="136">${esc(name)}</text><text class="d-kind" x="324" y="180">starts using</text>
-    <line x1="300" y1="55" x2="300" y2="150" stroke="var(--held)" stroke-width="4" stroke-dasharray="8 6"/>
-    <circle cx="300" cy="102" r="14" fill="var(--held)" style="filter: drop-shadow(0 0 9px var(--held))"/>
+  return `<svg class="lanes" viewBox="0 0 560 176" role="img" aria-label="#${hit.changed_in} changes ${esc(name)} while #${hit.used_in} starts using it">
+    <text class="t-label" x="0" y="50">#${hit.changed_in}</text>
+    <line x1="64" y1="45" x2="556" y2="45" stroke="#000" stroke-width="2"/>
+    <rect x="231" y="34" width="22" height="22" rx="3" fill="#fff" stroke="#000" stroke-width="2"/>
+    <text class="d-label" x="268" y="30">${esc(name)}</text><text class="d-kind" x="268" y="72">${esc(kind(hit))}</text>
+    <text class="t-label" x="0" y="140">#${hit.used_in}</text>
+    <line x1="64" y1="135" x2="556" y2="135" stroke="#000" stroke-width="2"/>
+    <circle cx="242" cy="135" r="9" fill="#000"/>
+    <text class="d-label" x="268" y="121">${esc(name)}</text><text class="d-kind" x="268" y="162">starts using it</text>
+    <line x1="242" y1="56" x2="242" y2="126" stroke="#000" stroke-width="1.5" stroke-dasharray="4 5"/>
+    <circle cx="242" cy="90" r="7" fill="var(--signal)"/><circle cx="242" cy="90" r="14" fill="none" stroke="var(--signal)" stroke-opacity=".3"/>
   </svg>`;
 }
 
 function show(a, b) {
-  document.querySelectorAll(".break").forEach((x) => x.setAttribute("aria-pressed", String(+x.dataset.a === a && +x.dataset.b === b)));
+  document.querySelectorAll(".tab").forEach((x) => x.setAttribute("aria-pressed", String(+x.dataset.a === a && +x.dataset.b === b)));
   const brk = q("MATCH (x:PR {number: $a})-[:IN]->(k:Break)<-[:IN]-(y:PR {number: $b}), (k)-[:FIXED_BY]->(f:PR) RETURN k.key AS key, k.error AS error, f.number AS fix", { a, b })[0];
   $("#git").innerHTML = `
-    <p class="pr">${pr(a)} ${esc(titles[a] || "")}</p>
-    <p class="pr">${pr(b)} ${esc(titles[b] || "")}</p>
-    <p class="verdict ${brk ? "bad" : ""}">${brk ? "Clean merge. Main stopped compiling." : "Both merged."}</p>
-    <p>${brk ? `${esc(brk.error)}. ${pr(brk.fix)} had to repair main.` : "Git saw no overlapping lines. Main did not record a break here, but one PR was built against a definition the other changed."}</p>`;
+    <p class="verdict">${brk ? `<span class="mark"></span>Merged clean. Main broke.` : `Both merged.`}</p>
+    <ul class="prs"><li>${pr(a)}<span>${esc(titles[a] || "")}</span></li><li>${pr(b)}<span>${esc(titles[b] || "")}</span></li></ul>
+    <p class="note">${brk ? `${esc(brk.error)}. Fixed later in ${pr(brk.fix)}.` : "No recorded break, but one PR was built on a definition the other changed."}</p>`;
   let rows = [];
   try { rows = q(GATE, { a, b }); } catch (e) { $("#lanes").innerHTML = `<p class="err">${esc(e.message)}</p>`; return; }
   $("#lanes").innerHTML = rows.length ? `
-    <p class="verdict bad">Held before the edit.</p>
-    ${diagram(rows, a, b)}
+    <p class="verdict"><span class="mark ok"></span>Held before the edit.</p>
+    ${diagram(rows[0])}
     <table><thead><tr><th>Changed in</th><th>Definition</th><th>Change</th><th>Used in</th></tr></thead><tbody>
-    ${rows.map((r) => `<tr><td>#${r.changed_in}</td><td><code>${esc(r.definition)}</code></td><td>${esc(r.change === "rename" ? "renamed to " + short(r.renamed_to) : r.change === "delete" ? "deleted" : "signature changed")}</td><td>#${r.used_in}</td></tr>`).join("")}
+    ${rows.map((r) => `<tr><td class="mono">#${r.changed_in}</td><td><code>${esc(r.definition)}</code></td><td>${esc(kind(r))}</td><td class="mono">#${r.used_in}</td></tr>`).join("")}
     </tbody></table>
-    <pre class="q">${esc(GATE)}</pre>` : `<p class="verdict good">No conflict found.</p><pre class="q">${esc(GATE)}</pre>`;
+    <details><summary>The gate's Cypher, run by Relate here</summary><pre class="q">${esc(GATE)}</pre></details>`
+    : `<p class="verdict">No conflict.</p><details><summary>The gate's Cypher</summary><pre class="q">${esc(GATE)}</pre></details>`;
 }
 
 $("#runq").addEventListener("click", () => {
   try {
     const rows = q($("#cypher").value);
-    if (!rows.length) { $("#out").innerHTML = "<p>No rows.</p>"; return; }
+    if (!rows.length) { $("#out").innerHTML = "<p class=\"note\">No rows.</p>"; return; }
     const cols = Object.keys(rows[0]);
     $("#out").innerHTML = `<table><thead><tr>${cols.map((c) => `<th>${esc(c)}</th>`).join("")}</tr></thead><tbody>${
       rows.map((r) => `<tr>${cols.map((c) => `<td>${esc(typeof r[c] === "object" ? JSON.stringify(r[c]) : r[c])}</td>`).join("")}</tr>`).join("")}</tbody></table>`;
