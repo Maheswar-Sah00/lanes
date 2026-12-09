@@ -1,6 +1,6 @@
 # Lanes
 
-[![verify](https://github.com/Maheswar-Sah00/lanes/actions/workflows/verify.yml/badge.svg)](https://github.com/Maheswar-Sah00/lanes/actions/workflows/verify.yml) · [Try the replay in your browser](https://maheswar-sah00.github.io/lanes/web/)
+[![verify](https://github.com/Maheswar-Sah00/lanes/actions/workflows/verify.yml/badge.svg)](https://github.com/Maheswar-Sah00/lanes/actions/workflows/verify.yml) [![open PRs](https://github.com/Maheswar-Sah00/lanes/actions/workflows/open-prs.yml/badge.svg)](https://github.com/Maheswar-Sah00/lanes/actions/workflows/open-prs.yml) ![Relate 1.6.0](https://img.shields.io/badge/Relate-1.6.0-000?labelColor=c9f04d) ![Claude Code plugin](https://img.shields.io/badge/Claude_Code-plugin-000) · **[Try the replay in your browser](https://maheswar-sah00.github.io/lanes/web/)**
 
 Two coding agents, two branches, one clean git merge, and main no longer compiles. Lanes gives parallel agents one shared Relate graph and holds the edit that would break the other agent's work, before it is written.
 
@@ -13,6 +13,8 @@ Two coding agents, two branches, one clean git merge, and main no longer compile
 3. **The incident, without and with Lanes, 2 minutes:** `python lanes/cli.py demo --auto` (needs Python 3.11+ and git; it fetches the Relate binary itself and checks its SHA-256).
 4. **Every number re-derived on a clean machine:** the [verify workflow](https://github.com/Maheswar-Sah00/lanes/actions/workflows/verify.yml) recomputes the replay, runs a real `cargo check`: each PR compiles alone, and git's clean merge of #150 and #132 fails on `RouteSink`. With Lanes the held agent rebased onto #150 *before* merging, so the slip in its rewrite (`MatchedSink<'_>`, which takes two lifetimes) fails on its own branch instead of on main, and the compiler's one-line fix, the same line #155 changed, makes it compile. It also runs the live checks on Relate 1.6.0's Linux binary.
 5. **Relate's open pull requests today:** [evidence/open-prs-2026-12-09](evidence/open-prs-2026-12-09).
+
+**Contents:** [Use case](#use-case) · [Results](#results) · [Architecture](#architecture) · [How it uses Relate](#how-it-uses-relate) · [Setup and run](#setup-and-run) · [How it decides](#how-it-decides) · [Repository layout](#repository-layout) · [Checks](#checks) · [Limits](#limits)
 
 ## Use case
 
@@ -42,6 +44,101 @@ Replay of Relate's own history: 980 merged pull requests that change Rust code, 
 Lanes catches every real break and interrupts about 8 times less often than locking files.
 
 **On Relate's open pull requests today** (`lanes prs`, 9 Dec): 21 open, 18 change Rust, 153 pairs. File locking would hold 37 of them; Lanes holds 10. One of them you can check by hand in five minutes: [#1375](https://github.com/relatedb/relate/pull/1375) moves `common::first_column_strings` into `common::rows` with no re-export, and [#1349](https://github.com/relatedb/relate/pull/1349) adds a test that imports it from `common` ([evidence](evidence/open-prs-2026-12-09)).
+
+## Architecture
+
+Lanes has one live path, which every agent edit goes through, and one offline path, which produced the evidence.
+
+```mermaid
+flowchart LR
+  subgraph WT["One git worktree per agent"]
+    A["Claude Code<br/>lane-a"]
+    B["Claude Code<br/>lane-b"]
+    O["Any other agent<br/>or a person"]
+  end
+  subgraph LD["Lanes daemon · lanes/daemon.py"]
+    F["Footprint<br/>tree-sitter-rust<br/>lanes/footprint.py"]
+    G["Gate<br/>rules/collisions.cypher<br/>rules/deadlock.cypher"]
+  end
+  R[("Relate<br/>relate serve<br/>.lanes/store")]
+  H["Dashboard<br/>a person decides"]
+  N[("Neo4j / Aura")]
+  X["relate run lanes<br/>Relate extension"]
+
+  A -- "PreToolUse / PostToolUse hook" --> F
+  B -- "hook" --> F
+  O -- "git pre-commit: lanes check" --> F
+  F --> G
+  G <-- "HTTP, Cypher, transactions" --> R
+  G -- "hold" --> H
+  H -- "wait · let through · refuse" --> G
+  A -. "MCP: read_cypher, get_schema" .-> R
+  X -. "MCP" .-> R
+  R -- "lanes push → relate push" --> N
+
+  classDef relate fill:#000,color:#fff,stroke:#c9f04d,stroke-width:2px
+  classDef person fill:#c9f04d,color:#000,stroke:#000
+  class R,N relate
+  class H person
+```
+
+| Component | File | Job |
+|---|---|---|
+| Hook | [`lanes/hook.py`](lanes/hook.py), [`lanes/fast.py`](lanes/fast.py) | a stdlib script Claude Code runs before and after each edit; forwards the event to the daemon over a raw socket (about 0.3 s) |
+| Pre-commit hook | `lanes check` in [`lanes/cli.py`](lanes/cli.py) | the same check for agents without hooks, and for people |
+| Daemon | [`lanes/daemon.py`](lanes/daemon.py) | keeps the parser and the graph client warm; serves the dashboard and `/api/state` |
+| Footprint | [`lanes/footprint.py`](lanes/footprint.py) | tree-sitter-rust, before vs after an edit: which definitions it renames, deletes or re-signatures, and which it starts using |
+| Gate | [`rules/`](rules) | the Cypher the daemon runs, unchanged: a collision is a path, a deadlock is a cycle |
+| Graph client | [`lanes/graph.py`](lanes/graph.py) | every read and write to `relate serve`, claims in explicit transactions |
+| Dashboard | [`lanes/dashboard.html`](lanes/dashboard.html) | the lanes as tracks, the held edits, and the three buttons |
+| Extension | [`extensions/lanes`](extensions/lanes) | the gate as a Relate extension: `relate run lanes` on any store |
+
+### One held edit, step by step
+
+```mermaid
+sequenceDiagram
+  autonumber
+  participant B as Agent B (lane-b)
+  participant A as Agent A (lane-a)
+  participant D as Lanes daemon
+  participant R as Relate
+  participant P as Person (dashboard)
+  B->>D: PostToolUse: route.rs renamed RouteSink
+  D->>R: lane-b CHANGES RouteSink (rename, to MatchedSink)
+  A->>D: PreToolUse: the edit adds a use of RouteSink
+  D->>D: footprint: lane-a starts using RouteSink
+  D->>R: collisions.cypher
+  R-->>D: lane-b CHANGES RouteSink
+  D->>R: deadlock.cypher, would WAITS_FOR close a cycle? No
+  D->>P: hold card
+  P->>D: Wait until lane-b lands
+  B->>D: lanes land lane-b
+  D-->>A: RouteSink is now MatchedSink. Run git rebase main, then redo this edit
+```
+
+### Graph model
+
+```mermaid
+flowchart LR
+  LA(["Lane<br/>name, status, base"]) -- "CHANGES<br/>kind: rename, delete or change<br/>to, file" --> D(["Def<br/>key: module::Name"])
+  LB(["Lane"]) -- "USES<br/>file" --> D
+  LA -- "WAITS_FOR<br/>hold" --> LB
+  C(["Claim<br/>key UNIQUE, lane"])
+  HO(["Hold<br/>id, lane, other, key, status"])
+```
+
+`Lane.name`, `Def.key`, `Claim.key` and `Hold.id` carry uniqueness constraints. A `Claim` and a `Hold` name their lanes in properties. The uniqueness constraint on `Claim.key` is what makes Relate refuse the second of two racing claims.
+
+### The offline path: the evidence
+
+```mermaid
+flowchart LR
+  GH["relatedb/relate<br/>980 merged PRs"] --> BE["lanes bench"] --> RL[("lanes.rl<br/>single file, committed")]
+  RL --> WX["lanes/web_export.py"] --> WEB["web/ · Relate WASM<br/>in the browser"]
+  OP["open PRs today"] --> PR["lanes prs<br/>GitHub Action"] --> PRL[(".lanes/prs.rl")]
+  classDef relate fill:#000,color:#fff,stroke:#c9f04d,stroke-width:2px
+  class RL,PRL relate
+```
 
 ## How it uses Relate
 
@@ -142,6 +239,22 @@ Or install the hooks and the skill once, as a Claude Code plugin, instead of per
 3. **A lane lands:** its claims are released and waiting lanes are told to rebase. Its changes keep blocking any lane whose branch does not contain the landing commit yet.
 
 The hook itself is a small stdlib script that forwards to the daemon, so it starts in about 0.3 s; checks take 80 to 850 ms on Relate's real files.
+
+## Repository layout
+
+```
+lanes/                 the tool: cli, daemon, hook, footprint, graph client, dashboard, replay, prs
+rules/                 the gate's Cypher, run as-is by the daemon and the extension
+extensions/lanes/      the gate as a Relate extension (relate run lanes)
+.claude-plugin/ hooks/ skills/   the Claude Code plugin: hooks and the lanes skill
+action.yml             the GitHub Action (lanes prs on a repo's open pull requests)
+checks/                the checks in the table below
+lanes.rl               the replay of Relate's history, a single-file Relate store
+web/                   the browser replay: Relate's WebAssembly build + replay.json
+data/                  Relate's 31,273 definitions at the demo's base commit
+evidence/              two real agents' transcripts; Relate's open PRs on 9 Dec
+.github/workflows/     verify (replay, cargo check, live checks on Linux) and open-prs (daily)
+```
 
 ## Checks
 

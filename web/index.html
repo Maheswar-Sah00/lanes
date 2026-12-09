@@ -107,6 +107,48 @@
   details[open] summary::before { content: "− "; }
   pre.q { background: #0d0d0d; color: #e9e9e9; border-radius: 10px; padding: 16px 18px; overflow-x: auto; font: 400 13px/1.6 var(--code); margin: 10px 0 0; white-space: pre-wrap; }
 
+
+  /* how it works */
+  .arch-wrap { padding: 20px 20px 0; background:
+    radial-gradient(circle, #00000012 1px, transparent 1.2px) 0 0 / 22px 22px, var(--card); }
+  svg.arch { width: 100%; height: auto; display: block; }
+  .arch .box { fill: #fff; stroke: var(--line-2); stroke-width: 1.2; }
+  .arch .dark { fill: #0d0d0d; stroke: #0d0d0d; }
+  .arch .k { font: 400 12.5px var(--sans); fill: var(--mute); }
+  .arch .t { font: 400 24px var(--serif); letter-spacing: -.02em; fill: var(--ink); }
+  .arch .tw { font: 400 26px var(--serif); letter-spacing: -.02em; fill: #fff; }
+  .arch .kw { font: 400 12.5px var(--code); fill: #9a9a9a; }
+  .arch .m { font: 500 13px var(--code); fill: var(--ink); }
+  .arch .mw { font: 500 13px var(--code); fill: #ededed; }
+  .arch .wire { fill: none; stroke: var(--line-2); stroke-width: 1.5; stroke-dasharray: 3 5; transition: stroke .35s; }
+  .arch .wire.live { stroke: var(--ink); stroke-dasharray: none; }
+  .arch .chip { fill: var(--soft); stroke: none; }
+  .arch .pkt { fill: var(--ink); opacity: 0; }
+  .arch .pkt.red { fill: var(--signal); }
+  .arch .pkt.lime { fill: var(--lime); stroke: #000; stroke-width: 1.5; }
+  .arch [data-from] { opacity: 0; transition: opacity .45s ease; }
+  .arch [data-from].on { opacity: 1; }
+  .arch .edge { stroke: #fff; stroke-width: 2; fill: none; }
+  .arch .edge.hot { stroke: var(--signal); }
+  .arch .gnode { fill: #0d0d0d; stroke: #fff; stroke-width: 2; }
+  .arch .pill { fill: #fff; stroke: var(--line-2); }
+  .arch .pill.go { fill: var(--lime); stroke: #000; }
+  .arch .ring { fill: none; stroke: var(--signal); stroke-width: 2; transform-box: fill-box; transform-origin: center; animation: ring 1.4s ease-out infinite; }
+  @keyframes ring { from { transform: scale(.6); opacity: 1; } to { transform: scale(1.6); opacity: 0; } }
+  .steps { display: grid; grid-template-columns: repeat(5, 1fr); border-top: 1px solid var(--line); counter-reset: st; }
+  .step { position: relative; text-align: left; padding: 18px 20px 20px; border: 0; background: transparent; cursor: pointer; font: 400 14.5px/1.4 var(--sans); color: var(--faint); transition: color .3s; }
+  .step + .step { border-left: 1px solid var(--line); }
+  .step b { display: block; font: 500 12px var(--code); color: var(--faint); margin-bottom: 6px; }
+  .step::after { content: ""; position: absolute; left: 0; top: -1px; height: 2px; width: 0; background: var(--ink); }
+  .step.done { color: var(--mute); }
+  .step.now { color: var(--ink); }
+  .step.now b { color: var(--ink); }
+  .step.now::after { animation: fill var(--dur, 3s) linear forwards; }
+  .step.done::after { width: 100%; }
+  @keyframes fill { to { width: 100%; } }
+  @media (max-width: 900px) { .steps { grid-template-columns: 1fr; } .step + .step { border-left: 0; border-top: 1px solid var(--line); } }
+  @media (prefers-reduced-motion: reduce) { .arch .ring { animation: none; } .step.now::after { animation: none; width: 100%; } }
+
   .stack { display: flex; align-items: center; justify-content: center; flex-wrap: wrap; gap: 14px 26px; margin: 64px 0 0; color: var(--mute); }
   .stack-l { font-size: 13.5px; color: var(--faint); }
   .sponsor { display: inline-flex; align-items: center; gap: 12px; text-decoration: none; padding: 8px 18px 8px 12px; border-radius: 14px; background: var(--card); border: 1px solid var(--line-2);
@@ -163,7 +205,7 @@
   <div class="wrap">
     <a class="brand" href="./" aria-label="Lanes home">
       <svg width="22" height="22" viewBox="0 0 22 22" aria-hidden="true"><path d="M3 6h16M3 16h16" stroke="#000" stroke-width="2.4" stroke-linecap="round"/><circle cx="11" cy="11" r="3.6" fill="var(--lime)" stroke="#000" stroke-width="1.6"/></svg>Lanes</a>
-    <div class="links"><a href="#replay">Replay</a><a href="#query">Query</a><a href="https://github.com/Maheswar-Sah00/lanes#judges-start-here">Docs</a></div>
+    <div class="links"><a href="#replay">Replay</a><a href="#how">How it works</a><a href="#query">Query</a><a href="https://github.com/Maheswar-Sah00/lanes#judges-start-here">Docs</a></div>
     <div class="nav-r"><a class="host" href="https://github.com/relatedb/relate" target="_blank" rel="noopener"><i>Hackathon</i><b>Relate</b> by Neo4j</a><a class="gh" href="https://github.com/Maheswar-Sah00/lanes" aria-label="Lanes on GitHub"><svg width="20" height="20" viewBox="0 0 16 16" aria-hidden="true"><path fill="currentColor" d="M8 0C3.58 0 0 3.58 0 8c0 3.54 2.29 6.53 5.47 7.59.4.07.55-.17.55-.38 0-.19-.01-.82-.01-1.49-2.01.37-2.53-.49-2.69-.94-.09-.23-.48-.94-.82-1.13-.28-.15-.68-.52-.01-.53.63-.01 1.08.58 1.23.82.72 1.21 1.87.87 2.33.66.07-.52.28-.87.51-1.07-1.78-.2-3.64-.89-3.64-3.95 0-.87.31-1.59.82-2.15-.08-.2-.36-1.02.08-2.12 0 0 .67-.21 2.2.82.64-.18 1.32-.27 2-.27.68 0 1.36.09 2 .27 1.53-1.04 2.2-.82 2.2-.82.44 1.1.16 1.92.08 2.12.51.56.82 1.27.82 2.15 0 3.07-1.87 3.75-3.65 3.95.29.25.54.73.54 1.48 0 1.07-.01 1.93-.01 2.2 0 .21.15.46.55.38A8.013 8.013 0 0016 8c0-4.42-3.58-8-8-8z"/></svg></a></div>
   </div>
 </nav>
@@ -196,6 +238,101 @@
     <div class="num"><b id="n1">3 / 3</b><span>real breaks held</span></div>
     <div class="num"><b id="n2">1.2%</b><span>of PR pairs paused, against 10.1% for file locks</span></div>
     <div class="num"><b id="n3">980</b><span>merged PRs replayed</span></div>
+  </section>
+
+
+  <section class="section" id="how">
+    <h2>How it works.</h2>
+    <p>Every agent edit goes through one Relate graph first.</p>
+    <div class="window">
+      <div class="bar"><div class="dots"><i></i><i></i><i></i></div><div class="addr">two agents · one repo · one graph</div><div class="st"></div></div>
+      <div class="arch-wrap">
+      <svg class="arch" id="arch" viewBox="0 0 1120 500" role="img" aria-labelledby="archdesc">
+        <desc id="archdesc">Two Claude Code agents, each in its own git worktree, send every edit through a hook to the Lanes daemon. The daemon records what each lane changes and uses in Relate, asks Relate one Cypher path to find a collision, and holds the edit on a dashboard for a person to decide.</desc>
+        <defs>
+          <path id="pA"  d="M300 112 C 370 112, 350 222, 430 222"/>
+          <path id="pB"  d="M300 362 C 370 362, 350 262, 430 262"/>
+          <path id="pAr" d="M430 222 C 350 222, 370 112, 300 112"/>
+          <path id="pD"  d="M680 232 L 790 232"/>
+          <path id="pDr" d="M790 252 L 680 252"/>
+          <path id="pH"  d="M555 302 L 555 382"/>
+        </defs>
+
+        <!-- wires -->
+        <use href="#pA" class="wire" id="wA"/><use href="#pB" class="wire" id="wB"/>
+        <path d="M680 232 L 790 232" class="wire" id="wD"/><path d="M790 252 L 680 252" class="wire" id="wDr"/>
+        <use href="#pH" class="wire" id="wH"/>
+
+        <!-- agent A -->
+        <rect class="box" x="40" y="56" width="260" height="112" rx="14"/>
+        <text class="k" x="62" y="86">Claude Code · worktree</text>
+        <text class="t" x="62" y="118">Agent A</text>
+        <rect class="chip" x="62" y="132" width="216" height="24" rx="6"/>
+        <text class="m" x="74" y="149" data-from="2" data-to="4">out: &amp;mut RouteSink</text>
+        <text class="m" x="74" y="149" data-from="5" data-to="5">out: &amp;mut MatchedSink</text>
+        <circle cx="290" cy="66" r="9" class="pill go" data-from="5" data-to="5"/>
+        <path d="M285.5 66 l3 3 l5.5 -6" stroke="#000" stroke-width="1.8" fill="none" data-from="5" data-to="5"/>
+        <text class="k" x="62" y="149" data-from="0" data-to="1">idle</text>
+
+        <!-- agent B -->
+        <rect class="box" x="40" y="306" width="260" height="112" rx="14"/>
+        <text class="k" x="62" y="336">Claude Code · worktree</text>
+        <text class="t" x="62" y="368">Agent B</text>
+        <rect class="chip" x="62" y="382" width="216" height="24" rx="6"/>
+        <text class="m" x="74" y="399" data-from="1" data-to="5">RouteSink → MatchedSink</text>
+        <text class="k" x="62" y="399" data-from="0" data-to="0">idle</text>
+        <text class="k" x="62" y="440" data-from="5" data-to="5">landed on main</text>
+
+        <!-- hooks -->
+        <text class="k" x="318" y="100">hook</text><text class="k" x="318" y="396">hook</text>
+
+        <!-- daemon -->
+        <rect class="box" x="430" y="172" width="250" height="130" rx="14"/>
+        <text class="k" x="452" y="202">Lanes daemon</text>
+        <text class="t" x="452" y="234">Footprint</text>
+        <text class="k" x="452" y="258">tree-sitter: what this edit</text>
+        <text class="k" x="452" y="276">changes and starts using</text>
+
+        <!-- relate -->
+        <rect class="dark" x="790" y="56" width="290" height="362" rx="16"/>
+        <text class="kw" x="814" y="88">relate serve · HTTP · MCP · Bolt</text>
+        <text class="tw" x="814" y="124">Relate</text>
+        <circle cx="1052" cy="114" r="5" fill="var(--lime)"/>
+                <line class="edge hot" x1="880" y1="188" x2="985" y2="262" data-from="3" data-to="4"/>
+        <line class="edge" x1="880" y1="338" x2="985" y2="268" data-from="1" data-to="5"/>
+        <circle class="gnode" cx="870" cy="180" r="16"/><text class="mw" x="848" y="160">lane-a</text>
+        <circle class="gnode" cx="870" cy="346" r="16"/><text class="mw" x="848" y="384">lane-b</text>
+        <rect x="975" y="250" width="28" height="28" rx="4" fill="#fff"/><text class="mw" x="962" y="300">RouteSink</text>
+        <g data-from="3" data-to="4"><circle class="ring" cx="989" cy="264" r="22"/></g>
+        <text class="mw" x="908" y="214" data-from="3" data-to="4" style="fill:#ff8a80">USES</text>
+        <text class="mw" x="900" y="320" data-from="1" data-to="5">CHANGES</text>
+        <text class="kw" x="814" y="404" data-from="3" data-to="4">(a)-[:USES]-&gt;(d)&lt;-[:CHANGES]-(b)</text>
+
+        <!-- dashboard -->
+        <rect class="box" x="430" y="382" width="250" height="100" rx="14" id="dash"/>
+        <text class="k" x="452" y="410">Dashboard · a person decides</text>
+        <rect class="pill" x="452" y="428" width="64" height="30" rx="15" id="pWait"/><text class="k" x="466" y="448" style="fill:#000">Wait</text>
+        <rect class="pill" x="524" y="428" width="84" height="30" rx="15"/><text class="k" x="536" y="448">Let through</text>
+        <rect class="pill" x="616" y="428" width="56" height="30" rx="15"/><text class="k" x="626" y="448" style="fill:var(--signal)">Refuse</text>
+        <rect x="430" y="382" width="250" height="100" rx="14" fill="none" stroke="var(--signal)" stroke-width="2" data-from="4" data-to="4"/>
+
+        <!-- packets -->
+        <circle class="pkt" r="6" id="kB"><animateMotion dur="0.9s" begin="indefinite" fill="freeze"><mpath href="#pB"/></animateMotion></circle>
+        <circle class="pkt" r="6" id="kA"><animateMotion dur="0.9s" begin="indefinite" fill="freeze"><mpath href="#pA"/></animateMotion></circle>
+        <circle class="pkt" r="6" id="kD"><animateMotion dur="0.6s" begin="indefinite" fill="freeze"><mpath href="#pD"/></animateMotion></circle>
+        <circle class="pkt red" r="6" id="kDr"><animateMotion dur="0.6s" begin="indefinite" fill="freeze"><mpath href="#pDr"/></animateMotion></circle>
+        <circle class="pkt red" r="6" id="kH"><animateMotion dur="0.6s" begin="indefinite" fill="freeze"><mpath href="#pH"/></animateMotion></circle>
+        <circle class="pkt lime" r="7" id="kAr"><animateMotion dur="0.9s" begin="indefinite" fill="freeze"><mpath href="#pAr"/></animateMotion></circle>
+      </svg>
+      </div>
+      <div class="steps" id="steps">
+        <button class="step" data-s="1"><b>1</b>Agent B renames RouteSink. Relate records it.</button>
+        <button class="step" data-s="2"><b>2</b>Agent A starts writing &amp;mut RouteSink.</button>
+        <button class="step" data-s="3"><b>3</b>The daemon asks Relate one Cypher path.</button>
+        <button class="step" data-s="4"><b>4</b>The edit is held. A person picks Wait.</button>
+        <button class="step" data-s="5"><b>5</b>B lands. A rebases and writes MatchedSink.</button>
+      </div>
+    </div>
   </section>
 
   <section class="section" id="query">
@@ -332,6 +469,45 @@ $("#runq").addEventListener("click", () => {
       rows.map((r) => `<tr>${cols.map((c) => `<td>${esc(typeof r[c] === "object" ? JSON.stringify(r[c]) : r[c])}</td>`).join("")}</tr>`).join("")}</tbody></table>`;
   } catch (e) { $("#out").innerHTML = `<p class="err">${esc(e.message)}</p>`; }
 });
+
+
+// how it works: a five-step loop, started when the diagram scrolls into view
+(() => {
+  const svg = document.getElementById("arch"), steps = [...document.querySelectorAll(".step")];
+  const STEP_MS = 3200, still = matchMedia("(prefers-reduced-motion: reduce)").matches;
+  const plan = {                       // packet, delay (ms), wire to light
+    1: [["kB", 0, "wB"], ["kD", 950, "wD"]],
+    2: [["kA", 0, "wA"]],
+    3: [["kD", 0, "wD"], ["kDr", 700, "wDr"]],
+    4: [["kH", 0, "wH"]],
+    5: [["kAr", 0, "wA"]],
+  };
+  let step = 0, timer, timers = [];
+  function fire(id, delay, wire) {
+    timers.push(setTimeout(() => {
+      const k = document.getElementById(id), w = document.getElementById(wire);
+      w?.classList.add("live");
+      if (still) return;
+      k.style.opacity = 1; k.querySelector("animateMotion").beginElement();
+      timers.push(setTimeout(() => { k.style.opacity = 0; }, 950));
+    }, delay));
+  }
+  function show(n) {
+    step = n; timers.forEach(clearTimeout); timers = [];
+    svg.querySelectorAll(".wire").forEach((w) => w.classList.remove("live"));
+    svg.querySelectorAll("[data-from]").forEach((el) => el.classList.toggle("on", n >= +el.dataset.from && n <= +el.dataset.to));
+    document.getElementById("pWait").classList.toggle("go", n >= 4);
+    steps.forEach((b, i) => { b.classList.toggle("done", i + 1 < n); b.classList.remove("now"); });
+    if (n) { const b = steps[n - 1]; void b.offsetWidth; b.classList.add("now"); b.style.setProperty("--dur", STEP_MS + "ms"); }
+    (plan[n] || []).forEach(([id, d, w]) => fire(id, d, w));
+  }
+  function loop() { clearTimeout(timer); timer = setTimeout(() => { show(step >= 5 ? 0 : step + 1); loop(); }, step === 0 ? 600 : step === 5 ? STEP_MS + 1600 : STEP_MS); }
+  steps.forEach((b) => b.addEventListener("click", () => { show(+b.dataset.s); loop(); }));
+  window.lanesHow = show;
+  if (still) { show(5); return; }
+  show(0);
+  new IntersectionObserver(([e]) => { if (e.isIntersecting) loop(); else clearTimeout(timer); }, { threshold: .35 }).observe(svg);
+})();
 
 const onScroll = () => document.body.classList.toggle("scrolled", scrollY > 40);
 addEventListener("scroll", onScroll, { passive: true }); onScroll();
