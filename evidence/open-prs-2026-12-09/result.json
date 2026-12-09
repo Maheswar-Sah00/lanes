@@ -1,0 +1,277 @@
+{
+ "repo": "relatedb/relate",
+ "main": "e68503b8517a8210e3489eaad72ad7592a66df8e",
+ "open_prs": 21,
+ "rust_prs": 18,
+ "pairs": 153,
+ "lanes_flagged_pairs": 10,
+ "file_lock_flagged_pairs": 37,
+ "collisions": [
+  {
+   "a": "pr-695",
+   "b": "pr-1307",
+   "key": "SelectionMask::as_mut_slice",
+   "kind": "uses-changed",
+   "change": "delete",
+   "to": null,
+   "user": "pr-695",
+   "file": "relate/relate-executor/src/eval/bytecode.rs"
+  },
+  {
+   "a": "pr-1307",
+   "b": "pr-1375",
+   "key": "common::kinds",
+   "kind": "uses-changed",
+   "change": "rename",
+   "to": "rows::kinds",
+   "user": "pr-1307",
+   "file": "relate/relate/tests/common/mod.rs"
+  },
+  {
+   "a": "pr-1307",
+   "b": "pr-1375",
+   "key": "common::floats",
+   "kind": "uses-changed",
+   "change": "rename",
+   "to": "values::floats",
+   "user": "pr-1307",
+   "file": "relate/relate/tests/common/mod.rs"
+  },
+  {
+   "a": "pr-1307",
+   "b": "pr-1512",
+   "key": "export::GraphExport",
+   "kind": "uses-changed",
+   "change": "change",
+   "to": null,
+   "user": "pr-1307",
+   "file": "relate/relate-engine-api/src/export.rs"
+  },
+  {
+   "a": "pr-1307",
+   "b": "pr-1349",
+   "key": "candidates::served",
+   "kind": "both-change",
+   "change": "change",
+   "to": null,
+   "user": "pr-1307",
+   "file": "relate/relate-executor/src/pattern_walk/candidates/mod.rs"
+  },
+  {
+   "a": "pr-1307",
+   "b": "pr-1470",
+   "key": "SnapshotCodecKind::ALL",
+   "kind": "both-change",
+   "change": "change",
+   "to": null,
+   "user": "pr-1307",
+   "file": "relate/relate-storage/src/codec/kind.rs"
+  },
+  {
+   "a": "pr-1349",
+   "b": "pr-1375",
+   "key": "common::first_column_strings",
+   "kind": "uses-changed",
+   "change": "rename",
+   "to": "rows::first_column_strings",
+   "user": "pr-1349",
+   "file": "relate/relate/tests/common/mod.rs"
+  },
+  {
+   "a": "pr-1349",
+   "b": "pr-1375",
+   "key": "common::first_column_ints",
+   "kind": "uses-changed",
+   "change": "rename",
+   "to": "rows::first_column_ints",
+   "user": "pr-1349",
+   "file": "relate/relate/tests/common/mod.rs"
+  },
+  {
+   "a": "pr-1375",
+   "b": "pr-1385",
+   "key": "common::wire_arg",
+   "kind": "changes-used",
+   "change": null,
+   "to": null,
+   "user": "pr-1375",
+   "file": "relate/relate/tests/integration/rel8_2951_exists_unbounded_profile.rs"
+  },
+  {
+   "a": "pr-1375",
+   "b": "pr-1385",
+   "key": "common::open_with_engine",
+   "kind": "changes-used",
+   "change": null,
+   "to": null,
+   "user": "pr-1375",
+   "file": "relate/relate/tests/rel8_2951_exists_engine_differential.rs"
+  },
+  {
+   "a": "pr-1375",
+   "b": "pr-1385",
+   "key": "common::rows",
+   "kind": "changes-used",
+   "change": null,
+   "to": null,
+   "user": "pr-1375",
+   "file": "relate/relate/tests/rel8_2951_exists_engine_differential.rs"
+  },
+  {
+   "a": "pr-1375",
+   "b": "pr-1501",
+   "key": "common::connection",
+   "kind": "changes-used",
+   "change": null,
+   "to": null,
+   "user": "pr-1375",
+   "file": "relate/relate/tests/integration/profile_folded_metrics.rs"
+  },
+  {
+   "a": "pr-1375",
+   "b": "pr-1508",
+   "key": "common::declined_answer",
+   "kind": "changes-used",
+   "change": null,
+   "to": null,
+   "user": "pr-1375",
+   "file": "relate/relate/tests/integration/vector_companion.rs"
+  },
+  {
+   "a": "pr-1470",
+   "b": "pr-1512",
+   "key": "export::GraphExport",
+   "kind": "uses-changed",
+   "change": "change",
+   "to": null,
+   "user": "pr-1470",
+   "file": "relate/relate-engine-api/src/export.rs"
+  }
+ ],
+ "skipped": [
+  [
+   1116,
+   "no Rust changes"
+  ],
+  [
+   1497,
+   "no Rust changes"
+  ],
+  [
+   1521,
+   "no Rust changes"
+  ]
+ ],
+ "store": ".lanes/prs.rl",
+ "seconds": 116.7,
+ "prs": {
+  "pr-695": {
+   "title": "fix(open): reuse shared load pool, tighten rebuild/seal peak memory, and expose open_peak_transient_bytes (REL8-2008, ADR-0664)",
+   "url": "https://github.com/relatedb/relate/pull/695",
+   "changes": 18,
+   "uses": 136
+  },
+  "pr-1307": {
+   "title": "feat(executor): Vortex row-group property store replaces compact records (WIP, ADR-0734)",
+   "url": "https://github.com/relatedb/relate/pull/1307",
+   "changes": 756,
+   "uses": 309
+  },
+  "pr-1349": {
+   "title": "perf(planner): preserve range-index seeks for negated pattern label expressions (REL8-2704, ADR-0795)",
+   "url": "https://github.com/relatedb/relate/pull/1349",
+   "changes": 56,
+   "uses": 181
+  },
+  "pr-1375": {
+   "title": "fix(cypher): type map-key, comprehension, tail/keys and collect candidate operands at plan time (REL8-2920)",
+   "url": "https://github.com/relatedb/relate/pull/1375",
+   "changes": 123,
+   "uses": 78
+  },
+  "pr-1385": {
+   "title": "fix(executor): unbounded path patterns inside EXISTS terminate on cyclic graphs (REL8-2951, ADR-0809)",
+   "url": "https://github.com/relatedb/relate/pull/1385",
+   "changes": 11,
+   "uses": 102
+  },
+  "pr-1470": {
+   "title": "feat(storage): filesystem Apache Iceberg v2 snapshot codec (ADR-0829)",
+   "url": "https://github.com/relatedb/relate/pull/1470",
+   "changes": 3,
+   "uses": 106
+  },
+  "pr-1491": {
+   "title": "feat(ffi): open and clone a database from .rl bundle bytes on the C ABI (REL8-3071, ADR-0835)",
+   "url": "https://github.com/relatedb/relate/pull/1491",
+   "changes": 1,
+   "uses": 21
+  },
+  "pr-1499": {
+   "title": "fix(cli): stop info --json leaking the internal index storage key (REL8-1208)",
+   "url": "https://github.com/relatedb/relate/pull/1499",
+   "changes": 1,
+   "uses": 11
+  },
+  "pr-1501": {
+   "title": "fix(executor): record PROFILE metrics for folded and fused clauses (REL8-3093)",
+   "url": "https://github.com/relatedb/relate/pull/1501",
+   "changes": 1,
+   "uses": 32
+  },
+  "pr-1506": {
+   "title": "feat(wasm): open and clone a store from .rl bundle bytes (REL8-3068, ADR-0836)",
+   "url": "https://github.com/relatedb/relate/pull/1506",
+   "changes": 19,
+   "uses": 46
+  },
+  "pr-1508": {
+   "title": "perf(executor): accumulate the vector scan in f32 (ADR-0842)",
+   "url": "https://github.com/relatedb/relate/pull/1508",
+   "changes": 3,
+   "uses": 58
+  },
+  "pr-1512": {
+   "title": "perf(checkpoint): write planned shard files on a bounded worker pool (ADR-0844)",
+   "url": "https://github.com/relatedb/relate/pull/1512",
+   "changes": 6,
+   "uses": 27
+  },
+  "pr-1514": {
+   "title": "perf(planner,executor): 0-hop 2-node Cartesian count via set intersection and pass-through WITH elision (ADR-0847)",
+   "url": "https://github.com/relatedb/relate/pull/1514",
+   "changes": 7,
+   "uses": 69
+  },
+  "pr-1515": {
+   "title": "feat(cypher): apoc.meta.schema compat procedure over the inferred schema (ADR-0846) (REL8-3101)",
+   "url": "https://github.com/relatedb/relate/pull/1515",
+   "changes": 3,
+   "uses": 49
+  },
+  "pr-1516": {
+   "title": "perf(executor): nested bodies borrow their imports when no VALUE definitions exist (REL8-3023)",
+   "url": "https://github.com/relatedb/relate/pull/1516",
+   "changes": 27,
+   "uses": 13
+  },
+  "pr-1517": {
+   "title": "refactor(core): temporal literal parser, zone model and duration lanes share one home per policy (REL8-3102)",
+   "url": "https://github.com/relatedb/relate/pull/1517",
+   "changes": 9,
+   "uses": 10
+  },
+  "pr-1519": {
+   "title": "perf(shortest): compute bidirectional BFS frontier edge counts lazily under one AdjReadGuards",
+   "url": "https://github.com/relatedb/relate/pull/1519",
+   "changes": 2,
+   "uses": 20
+  },
+  "pr-1520": {
+   "title": "fix(executor): ON ERROR never absorbs the nested-evaluation budget refusal (REL8-2692)",
+   "url": "https://github.com/relatedb/relate/pull/1520",
+   "changes": 0,
+   "uses": 15
+  }
+ }
+}
