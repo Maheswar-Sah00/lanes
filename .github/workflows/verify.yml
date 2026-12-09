@@ -34,6 +34,8 @@ jobs:
         run: python lanes/cli.py bench
       - name: README numbers match the replay and lanes.rl
         run: python checks/c7_numbers.py >> "$GITHUB_STEP_SUMMARY"
+      - name: Unit tests (footprints, the gate's Cypher on embedded Relate, evidence, pre-commit)
+        run: python -m pytest -v
 
   compile:
     runs-on: ubuntu-24.04
@@ -103,17 +105,7 @@ jobs:
           chmod +x bin/relate && bin/relate --version
       - name: The demo, end to end (clones Relate, holds lane-a, waits, lands lane-b)
         run: python lanes/demo.py --auto --no-browser | tee demo.txt && grep -q "HELD before it is written" demo.txt && grep -q "git rebase" demo.txt
-      - name: Two lanes racing for one claim
-        run: |
-          python checks/c1_claims.py | tee c1.txt && grep -q "CHECK 1: PASS" c1.txt
-      - name: Eight lanes, 100 races
-        run: |
-          python checks/c2_contention.py | tee -a "$GITHUB_STEP_SUMMARY" | grep -q "CHECK 2: PASS"
-      - name: Hold, wait, land, rebase; reverse; refuse; deadlock; stale; pre-commit
-        run: |
-          python checks/c5_live.py | tee c5.txt && grep -q "CHECK 5: PASS" c5.txt
-      - name: "Check 8: the gate as a Relate extension (relate run lanes)"
-        run: |
-          python checks/c8_extension.py | tee c8.txt && grep -q "CHECK 8: PASS" c8.txt
+      - name: "Live tests: claims, 100 races, hold/wait/land/rebase/deadlock/pre-commit, the Relate extension"
+        run: set -o pipefail; python -m pytest -m live -v -rA | tee -a "$GITHUB_STEP_SUMMARY"
       - if: always()
         run: for f in .lanes/daemon.log .lanes/serve.log .lanes/events.jsonl; do echo "== $f"; tail -n 40 "$f"; done || true

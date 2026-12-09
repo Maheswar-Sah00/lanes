@@ -6,7 +6,7 @@ Two coding agents, two branches, one clean git merge, and main no longer compile
 
 ![The Lanes dashboard: lane-a is held because it wants to use RouteSink, which lane-b renamed to MatchedSink](docs/dashboard-held.png)
 
-### Judges: start here
+### Judges: start here ([JUDGES.md](JUDGES.md) has the three steps on one page)
 
 1. **No install, 30 seconds:** [the replay in your browser](https://maheswar-sah00.github.io/lanes/web/). Relate runs in the page (WebAssembly) and runs the gate's Cypher on the three real breaks in Relate's own history.
 2. **The evidence, stock Relate only:** `relate -d lanes.rl "MATCH (a:PR)-[:IN]->(x:Break)<-[:IN]-(b:PR), (x)-[:FIXED_BY]->(f:PR) WHERE a.number < b.number RETURN a.number, b.number, x.key, f.number"`
@@ -248,6 +248,7 @@ rules/                 the gate's Cypher, run as-is by the daemon and the extens
 extensions/lanes/      the gate as a Relate extension (relate run lanes)
 .claude-plugin/ hooks/ skills/   the Claude Code plugin: hooks and the lanes skill
 action.yml             the GitHub Action (lanes prs on a repo's open pull requests)
+tests/                 pytest: unit tests, and `-m live` for the end-to-end checks
 checks/                the checks in the table below
 lanes.rl               the replay of Relate's history, a single-file Relate store
 web/                   the browser replay: Relate's WebAssembly build + replay.json
@@ -257,6 +258,8 @@ evidence/              two real agents' transcripts; Relate's open PRs on 9 Dec
 ```
 
 ## Checks
+
+`python -m pytest` runs the unit tests in [`tests/`](tests) in a few seconds, with nothing running: footprints, the gate's Cypher from [`rules/`](rules) on an embedded Relate store, the committed evidence, and the pre-commit hook. `python -m pytest -m live` runs checks 1, 2, 5 and 8 below on the real `relate serve` and Lanes daemon. CI runs both on every push.
 
 | Check | What it proves |
 |---|---|
@@ -280,3 +283,7 @@ evidence/              two real agents' transcripts; Relate's open PRs on 9 Dec
 ## Built with
 
 Relate 1.6.0 (`relate serve`, the Python binding `relate-db`), tree-sitter-rust, Claude Code hooks. Relate is Apache-2.0; the demo clones it rather than copying its code.
+
+## License
+
+[Apache-2.0](LICENSE), the same as Relate.

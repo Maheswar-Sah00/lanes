@@ -2,7 +2,17 @@
   "name": "lanes",
   "version": "0.1.0",
   "description": "Parallel coding agents share one Relate graph; the edit that would break another agent's work is held before it is written.",
-  "author": { "name": "Maheswar-Sah00" },
+  "author": {
+    "name": "Maheswar-Sah00"
+  },
   "repository": "https://github.com/Maheswar-Sah00/lanes",
-  "keywords": ["worktrees", "parallel agents", "merge", "rust", "relate", "neo4j"]
+  "license": "Apache-2.0",
+  "keywords": [
+    "worktrees",
+    "parallel agents",
+    "merge",
+    "rust",
+    "relate",
+    "neo4j"
+  ]
 }
