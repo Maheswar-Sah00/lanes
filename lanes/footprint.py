@@ -157,8 +157,12 @@ def diff_files(files):
         kind, sig, path = before_all[k]
         short = k.split("::")[-1]
         best, score = None, 0.0
+        owner = k.rsplit("::", 1)[0] if "::" in k else ""
         for m in added:
-            if after_all[m][0] == kind:
+            # A rename keeps its owner (sink::RouteSink -> sink::MatchedSink) or its name
+            # (RouteSink::offer -> MatchedSink::offer, a moved function); anything else is a delete.
+            m_owner, m_short = (m.rsplit("::", 1) if "::" in m else ("", m))
+            if after_all[m][0] == kind and (m_owner == owner or m_short == short):
                 s_ = difflib.SequenceMatcher(None, _blank(sig, short), _blank(after_all[m][1], m.split("::")[-1])).ratio()
                 if s_ > score:
                     best, score = m, s_
