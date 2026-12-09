@@ -35,7 +35,7 @@ Lanes reports:
 
 Whichever of the two merges second, that test binary stops compiling unless someone notices. This is the same shape as the real #1095 break, where `common::plan` became a module while #1100 and #1030 still called it.
 
-**How sure this is.** We read the code; we did not compile it. Both branches are behind main and conflict with it in other files, so each has to be rebased before it can merge. A real `cargo check` of the pair would mean resolving those conflicts for the authors, so we leave it there. The pair is not a prediction about anyone's process: the author may already plan to rebase one on top of the other.
+**How sure this is.** Compiled since: later the same day, `lanes prs --verify` ran `cargo check` on this pair apart and together, and together it fails with `error[E0432]` on exactly these imports ([evidence/open-prs-verified-2026-12-09](../open-prs-verified-2026-12-09)). What follows is how it read before that. Both branches are behind main and conflict with it in other files, so each has to be rebased before it can merge. A real `cargo check` of the pair would mean resolving those conflicts for the authors, so we leave it there. The pair is not a prediction about anyone's process: the author may already plan to rebase one on top of the other.
 
 To check it in five minutes:
 

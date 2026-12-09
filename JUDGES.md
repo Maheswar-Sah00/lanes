@@ -37,5 +37,5 @@ python -m venv .venv && .venv/bin/pip install -r requirements.txt      # Windows
 | The three breaks are real and git merged them cleanly | CI's `compile` job: a real `cargo check` of each PR alone, then of git's merge ([verify workflow](https://github.com/Maheswar-Sah00/lanes/actions/workflows/verify.yml)) |
 | Relate settles racing claims; check-then-write does not | `checks/c2_contention.py`: 0 of 100 double claims against 100 of 100 |
 | Two real Claude Code agents, one held | [`evidence/two-agents-2026-12-09`](evidence/two-agents-2026-12-09) |
-| It works on Relate's open pull requests today | [`evidence/open-prs-2026-12-09`](evidence/open-prs-2026-12-09) and the daily [open-prs workflow](https://github.com/Maheswar-Sah00/lanes/actions/workflows/open-prs.yml) |
+| It works on Relate's open pull requests today | [`evidence/open-prs-verified-2026-12-09`](evidence/open-prs-verified-2026-12-09): 11 pairs held, 2 proven by `cargo check` (fail together, pass apart), 0 false holds and the daily [open-prs workflow](https://github.com/Maheswar-Sah00/lanes/actions/workflows/open-prs.yml) |
 | The gate is plain Cypher | [`rules/`](rules), run unchanged by the daemon, the tests and the Relate extension |
