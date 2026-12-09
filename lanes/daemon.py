@@ -251,6 +251,23 @@ def post(event: dict) -> dict:
     return {}
 
 
+def check(event: dict) -> dict:
+    """`lanes check` (a git pre-commit hook, or any agent that is not Claude Code): the lane's whole
+    footprint against every other lane, through the same collisions rule. No hold is opened; the
+    caller decides (the pre-commit hook refuses the commit)."""
+    lane, root = lane_of(event.get("cwd", "."))
+    if not graph.lane_exists(lane):
+        return {"lane": lane, "lane_known": False, "hits": []}
+    post({"tool_name": "Bash", "cwd": str(root)})
+    cfg = config()
+    base = lane_base(root, cfg)
+    changes, adds, _ = diff_files(lane_files(root, base))
+    hits = graph.conflicts_for(lane, graph.resolve(sorted(adds)), sorted(changes), stale_lanes(root))
+    out = [{**h, "reason": describe(h, lane).replace("This edit", "This branch", 1)} for h in hits]
+    log("check", lane=lane, hits=len(out))
+    return {"lane": lane, "lane_known": True, "hits": out, "main": cfg.get("main", "main")}
+
+
 class Handler(BaseHTTPRequestHandler):
     def log_message(self, *a):
         pass
@@ -282,6 +299,8 @@ class Handler(BaseHTTPRequestHandler):
                 return self._send(200, pre(body))
             if self.path == "/hook/post":
                 return self._send(200, post(body))
+            if self.path == "/api/check":
+                return self._send(200, check(body))
             if self.path == "/api/decide":
                 graph.decide(body["id"], body["status"])
                 log("decide", id=body["id"], status=body["status"])

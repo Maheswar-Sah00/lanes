@@ -187,6 +187,10 @@ def land(lane: str, sha: str = "") -> None:
     db.run("MATCH ()-[w:WAITS_FOR]->(:Lane {name:$l}) DELETE w", l=lane)
 
 
+def lane_exists(lane: str) -> bool:
+    return bool(db.run("MATCH (l:Lane {name:$l}) RETURN l.name AS n", l=lane))
+
+
 def landed_lanes() -> list[dict]:
     return db.run("MATCH (l:Lane {status:'landed'}) RETURN l.name AS name, l.landed_sha AS sha")
 

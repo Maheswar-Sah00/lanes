@@ -4,6 +4,9 @@
   lanes init REPO BASE LANE...   index REPO at BASE into Relate, make one git worktree per lane,
                                  and wire each worktree's Claude Code hooks + Relate MCP
   lanes land LANE                the lane merged: release its claims and wake whoever waits on it
+  lanes check                    this worktree's lane against every other (the git pre-commit hook;
+                                 works for any agent or person, not only Claude Code)
+  lanes prs [--repo O/N]         the gate over a repo's open pull requests, into .lanes/prs.rl
   lanes status                   lanes, claims, holds, as Relate sees them
   lanes bench                    replay Relate's real PR history (offline, deterministic)
   lanes export                   write that replay into lanes.rl, a Relate file anyone can query
@@ -127,6 +130,55 @@ def init(repo: str, base: str, lanes: list[str], main: str = "main") -> None:
             exclude.write_text(text + "\n.claude/\n.mcp.json\n")
         graph.upsert_lane(lane, sha)
         print(f"lane {lane}: {wt}")
+    install_precommit(repo_p)
+
+
+PRECOMMIT_MARK = "# lanes pre-commit"
+
+
+def install_precommit(repo: Path) -> None:
+    """One pre-commit hook for every worktree (git shares hooks): `lanes check` before each commit,
+    so agents that are not Claude Code (and people) go through the same gate. Never replaces
+    a hook that is not ours."""
+    common = Path(subprocess.run(["git", "-C", str(repo), "rev-parse", "--git-common-dir"],
+                                 capture_output=True, text=True).stdout.strip())
+    if not common.is_absolute():
+        common = repo / common
+    hook = common / "hooks" / "pre-commit"
+    if hook.exists() and PRECOMMIT_MARK not in hook.read_text(errors="ignore"):
+        print(f"pre-commit hook: {hook} exists and is not Lanes'; left alone")
+        return
+    hook.parent.mkdir(parents=True, exist_ok=True)
+    hook.write_text(f'#!/bin/sh\n{PRECOMMIT_MARK}\nexec "{PY.as_posix()}" "{(ROOT / "lanes" / "cli.py").as_posix()}" check\n',
+                    newline="\n")
+    hook.chmod(0o755)
+    print(f"pre-commit hook: {hook}")
+
+
+def check(cwd: str = ".") -> int:
+    """Exit 1 when this worktree's lane would break another lane (or a landed one it has not
+    rebased onto). If the daemon is not running, say so and let the commit through."""
+    import urllib.request
+    req = urllib.request.Request(f"http://127.0.0.1:{DAEMON}/api/check",
+                                 data=json.dumps({"cwd": str(Path(cwd).resolve())}).encode(),
+                                 headers={"Content-Type": "application/json"})
+    try:
+        r = json.loads(urllib.request.urlopen(req, timeout=60).read())
+    except OSError as e:
+        print(f"lanes: daemon not reachable ({e}); not checked", file=sys.stderr)
+        return 0
+    if not r.get("lane_known"):
+        return 0
+    if not r["hits"]:
+        print(f"lanes: {r['lane']} breaks no other lane")
+        return 0
+    print(f"lanes: {r['lane']} would break another lane; commit refused", file=sys.stderr)
+    for h in r["hits"]:
+        print(f"  - {h['reason']}", file=sys.stderr)
+        if h.get("status") == "landed":
+            print(f"    {h['other']} already landed: run `git rebase {r.get('main', 'main')}` first.", file=sys.stderr)
+    print("  Decide with the other lane, or commit with --no-verify to go ahead anyway.", file=sys.stderr)
+    return 1
 
 
 def land(lane: str) -> None:
@@ -163,6 +215,11 @@ def main() -> None:
         land(a[1])
     elif cmd == "status":
         status()
+    elif cmd == "check":
+        sys.exit(check(a[1] if len(a) > 1 else "."))
+    elif cmd == "prs":
+        from lanes import prs
+        prs.main(a[1:])
     elif cmd == "export":
         from lanes import export
         export.main()
