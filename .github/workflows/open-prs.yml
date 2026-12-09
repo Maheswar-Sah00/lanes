@@ -4,7 +4,7 @@ name: open-prs
 on:
   push:
     branches: [main]
-    paths: [action.yml, lanes/prs.py, lanes/footprint.py, rules/**, .github/workflows/open-prs.yml]
+    paths: [action.yml, lanes/prs.py, lanes/verify.py, lanes/footprint.py, rules/**, .github/workflows/open-prs.yml]
   schedule:
     - cron: "17 6 * * *"
   workflow_dispatch:
@@ -14,10 +14,12 @@ permissions:
 jobs:
   relate:
     runs-on: ubuntu-24.04
+    timeout-minutes: 120
     steps:
       - uses: actions/checkout@v4
       - id: lanes
         uses: ./
         with:
           repo: relatedb/relate
-      - run: echo "Lanes would hold ${{ steps.lanes.outputs.flagged }} pairs of open pull requests"
+          verify: "true"
+      - run: echo "Lanes holds ${{ steps.lanes.outputs.flagged }} pairs of open pull requests; ${{ steps.lanes.outputs.broken }} fail cargo check together and pass apart"

@@ -13,10 +13,16 @@ inputs:
   token:
     description: a token that can read the repository's pull requests
     default: ${{ github.token }}
+  verify:
+    description: also cargo check every held pair on main, apart and together, so each hold is proven or dropped
+    default: "false"
 outputs:
   flagged:
     description: how many pairs of open pull requests would break each other
     value: ${{ steps.run.outputs.flagged }}
+  broken:
+    description: how many held pairs fail cargo check together and pass apart (with verify)
+    value: ${{ steps.run.outputs.broken }}
 runs:
   using: composite
   steps:
@@ -27,14 +33,28 @@ runs:
       run: pip install -q -r "$GITHUB_ACTION_PATH/requirements.txt"
     - shell: bash
       run: git init -q "$RUNNER_TEMP/target"
+    - if: inputs.verify == 'true'
+      uses: actions/cache@v4
+      with:
+        path: |
+          ~/.cargo/registry
+          ${{ runner.temp }}/cargo-target
+        key: lanes-verify-${{ runner.os }}-${{ github.run_id }}
+        restore-keys: lanes-verify-${{ runner.os }}-
     - id: run
       shell: bash
       env:
         GH_TOKEN: ${{ inputs.token }}
         REPO: ${{ inputs.repo }}
         BASE: ${{ inputs.base }}
+        VERIFY: ${{ inputs.verify }}
+        CARGO_TARGET_DIR: ${{ runner.temp }}/cargo-target
+        CARGO_INCREMENTAL: "0"
       run: |
+        extra=()
+        if [ "$VERIFY" = "true" ]; then extra=(--verify --worktree "$RUNNER_TEMP/verify-wt"); fi
         python "$GITHUB_ACTION_PATH/lanes/cli.py" prs --repo "$REPO" --base "$BASE" \
-          --clone "$RUNNER_TEMP/target" --out "$RUNNER_TEMP/prs.rl" --json > "$RUNNER_TEMP/prs.json"
+          --clone "$RUNNER_TEMP/target" --out "$RUNNER_TEMP/prs.rl" "${extra[@]}" --json > "$RUNNER_TEMP/prs.json"
         python "$GITHUB_ACTION_PATH/lanes/prs.py" --from-json "$RUNNER_TEMP/prs.json" --markdown >> "$GITHUB_STEP_SUMMARY"
+        echo "broken=$(python -c "import json,sys;print(sum(v['verdict']=='breaks' for v in json.load(open(sys.argv[1])).get('verified',[])))" "$RUNNER_TEMP/prs.json")" >> "$GITHUB_OUTPUT"
         echo "flagged=$(python -c "import json,sys;print(json.load(open(sys.argv[1]))['lanes_flagged_pairs'])" "$RUNNER_TEMP/prs.json")" >> "$GITHUB_OUTPUT"
