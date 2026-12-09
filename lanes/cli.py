@@ -9,6 +9,7 @@
   lanes check                    this worktree's lane against every other (the git pre-commit hook;
                                  works for any agent or person, not only Claude Code)
   lanes prs [--repo O/N]         the gate over a repo's open pull requests, into .lanes/prs.rl
+  lanes prs --verify             ... then cargo check each held pair on main, apart and together
   lanes push --to CREDS [--from F] [--dry-run]
                                  copy the lane graph (default: today's open-PR check, .lanes/prs.rl)
                                  into Neo4j or Aura with `relate push`, for a team-wide view
@@ -256,6 +257,9 @@ def main() -> None:
     elif cmd == "prs":
         from lanes import prs
         prs.main(a[1:])
+    elif cmd == "verify":
+        from lanes import verify
+        verify.main(a[1:])
     elif cmd == "export":
         from lanes import export
         export.main()

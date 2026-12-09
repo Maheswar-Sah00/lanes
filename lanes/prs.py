@@ -82,6 +82,10 @@ def main(argv: list[str] | None = None) -> dict:
     ap.add_argument("--json", action="store_true", help="print the result as JSON")
     ap.add_argument("--markdown", action="store_true", help="print a Markdown report (for a PR comment or CI summary)")
     ap.add_argument("--from-json", help="render a result an earlier --json run wrote, without running again")
+    ap.add_argument("--verify", action="store_true",
+                    help="cargo check every held pair on main: apart, then together (lanes/verify.py)")
+    ap.add_argument("--cargo", default="cargo", help="how to run cargo for --verify")
+    ap.add_argument("--worktree", default=str(ROOT / ".lanes" / "verify-wt"), help="scratch worktree for --verify")
     a = ap.parse_args(argv)
     sys.stdout.reconfigure(encoding="utf-8")
     if a.from_json:
@@ -141,7 +145,7 @@ def main(argv: list[str] | None = None) -> dict:
         run("MATCH (l:Lane {name:$n}) UNWIND $rows AS r MATCH (d:Def {key:r.key}) "
             "CREATE (l)-[:USES {file:r.file}]->(d)", n=name, rows=[{"key": k, "file": f} for k, f in uses.items()])
         rs = {f for f in _git(a.clone, "diff", "--name-only", mb, head).split() if f.endswith(".rs")}
-        lanes[name] = {"pr": p, "changes": changes, "uses": sorted(uses), "files": rs}
+        lanes[name] = {"pr": p, "changes": changes, "uses": sorted(uses), "use_files": uses, "files": rs}
 
     # The live gate's own query, once per lane, against every other open PR.
     hits = []
@@ -149,7 +153,7 @@ def main(argv: list[str] | None = None) -> dict:
         for r in run(rule("collisions"), lane=name, uses=l["uses"], changes=sorted(l["changes"]), stale=[]):
             a_, b_ = sorted([name, r["other"]], key=lambda s: int(s[3:]))
             hits.append({"a": a_, "b": b_, "key": r["key"], "kind": r["kind"], "change": r["change"], "to": r["to"],
-                         "user": name, "file": r["file"]})
+                         "user": name, "file": r["file"], "sites": _sites(lanes, name, r)})
     seen, pairs = set(), []
     for h in hits:
         k = (h["a"], h["b"], h["key"])
@@ -176,6 +180,11 @@ def main(argv: list[str] | None = None) -> dict:
               "skipped": skipped, "store": str(out), "seconds": round(time.time() - t0, 1),
               "prs": {n: {"title": l["pr"]["title"], "url": l["pr"]["url"], "changes": len(l["changes"]),
                           "uses": len(l["uses"])} for n, l in lanes.items()}}
+    if a.verify:
+        import shlex
+        from lanes import verify
+        result["verified"] = verify.verify(result, a.clone, shlex.split(a.cargo), Path(a.worktree).resolve(),
+                                           log=lambda s: print(s, file=sys.stderr, flush=True))
     if a.json:
         print(json.dumps(result, indent=2))
     elif a.markdown:
@@ -183,6 +192,14 @@ def main(argv: list[str] | None = None) -> dict:
     else:
         print(text(result))
     return result
+
+
+def _sites(lanes: dict, name: str, r: dict) -> list[str]:
+    """The files that make the collision: where the definition changes and where it is used."""
+    me, other, k = lanes[name], lanes[r["other"]], r["key"]
+    out = [x["changes"][k][2] for x in (me, other) if k in x["changes"]]
+    out += [x["use_files"][k] for x in (me, other) if x["use_files"].get(k)]
+    return sorted({f for f in out if f})
 
 
 def _why(h: dict) -> str:
@@ -202,6 +219,10 @@ def text(r: dict) -> str:
              f"  file locking would hold {r['file_lock_flagged_pairs']} pairs; Lanes holds {r['lanes_flagged_pairs']}"]
     for h in r["collisions"]:
         lines.append(f"  #{h['a'][3:]} x #{h['b'][3:]}  {h['key']}: {_why(h)}")
+    if "verified" in r:
+        from lanes import verify
+        lines.append("  cargo check: " + verify.summary(r["verified"]))
+        lines += [f"    #{v['a'][3:]} x #{v['b'][3:]}: {v['verdict']}" for v in r["verified"]]
     lines.append(f"  store: {r['store']}")
     return "\n".join(lines)
 
@@ -219,6 +240,9 @@ def markdown(r: dict) -> str:
             out.append(f"| [#{h['a'][3:]}]({a['url']}) × [#{h['b'][3:]}]({b['url']}) | `{h['key']}` | {_why(h)} |")
     else:
         out.append("No pair of open PRs breaks the other. Each can merge in any order.")
+    if "verified" in r:
+        from lanes import verify
+        out += ["", verify.markdown(r["verified"], r["prs"])]
     out += ["", f"<sub>main at `{r['main'][:10]}`, checked in {r['seconds']} s with Relate "
                 f"(`rules/collisions.cypher`).</sub>"]
     return "\n".join(out)
