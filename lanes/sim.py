@@ -110,7 +110,13 @@ def land(lane, main="lanes-main"):
         m = Path(d) / "m"
         git("worktree", "add", "-q", str(m), main, cwd=DEMO / "relate")
         try:
-            git("merge", "-q", "--no-edit", lane, cwd=m)
+            r = git("merge", "-q", "--no-edit", lane, cwd=m, check=False)
+            if r.returncode:
+                logs = {b: git("log", "--oneline", "-3", b, cwd=DEMO / "relate", check=False).stdout
+                        for b in (main, lane)}
+                mb = git("merge-base", main, lane, cwd=DEMO / "relate", check=False).stdout
+                raise RuntimeError(f"git merge {lane} into {main} failed:\n{r.stdout}{r.stderr}\n"
+                                   f"{main}:\n{logs[main]}{lane}:\n{logs[lane]}merge-base: {mb}")
         finally:
             git("worktree", "remove", "--force", str(m), cwd=DEMO / "relate", check=False)
     return call("/api/land", {"lane": lane})
