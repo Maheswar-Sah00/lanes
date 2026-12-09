@@ -2,6 +2,9 @@ name: open-prs
 # Every day, the Lanes gate over relatedb/relate's open pull requests: which pairs would
 # break main if both merged, though git merges them cleanly. The report is the run summary.
 on:
+  push:
+    branches: [main]
+    paths: [action.yml, lanes/prs.py, lanes/footprint.py, rules/**, .github/workflows/open-prs.yml]
   schedule:
     - cron: "17 6 * * *"
   workflow_dispatch:
