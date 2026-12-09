@@ -58,6 +58,7 @@ Lanes catches every real break and interrupts about 8 times less often than lock
 - **The gate is Cypher.** The exact queries the daemon runs are in [`rules/`](rules): [`collisions.cypher`](rules/collisions.cypher), [`deadlock.cypher`](rules/deadlock.cypher) (a variable-length `WAITS_FOR` path back to the lane), [`resolve.cypher`](rules/resolve.cypher).
 - **Embedded and served at once.** The replay is written by the embedded Python binding into a single file; the live graph is a directory store behind `relate serve` with HTTP, MCP and Bolt on one process. No database server to install.
 - **The gate is a Relate extension.** `relate extension install lanes --from extensions/lanes`, then `relate run lanes -d <store>` runs the same two rules over any store holding lanes, with no Lanes code and nothing to install: Relate hosts the store, and the extension asks it over MCP ([`extensions/lanes`](extensions/lanes), check 8).
+- **From one laptop to the team's Neo4j.** `lanes push --to aura.env` hands the lane graph to `relate push`, which merges it into Neo4j or Aura on the same keys the gate uses (`Lane.name`, `Def.key`, one `COLLIDES` per definition), so a team can watch every repo's open pull requests in one place. `--dry-run` prints the exact statements without sending anything.
 - **Agents can ask the graph themselves.** Each lane's `.mcp.json` points Claude Code at Relate's MCP surface (`read_cypher`, `get_schema`), so an agent can check "who changed what I am about to use?" before it starts.
 
 ## Setup and run

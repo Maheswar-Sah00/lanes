@@ -7,6 +7,9 @@
   lanes check                    this worktree's lane against every other (the git pre-commit hook;
                                  works for any agent or person, not only Claude Code)
   lanes prs [--repo O/N]         the gate over a repo's open pull requests, into .lanes/prs.rl
+  lanes push --to CREDS [--from F] [--dry-run]
+                                 copy the lane graph (default: today's open-PR check, .lanes/prs.rl)
+                                 into Neo4j or Aura with `relate push`, for a team-wide view
   lanes status                   lanes, claims, holds, as Relate sees them
   lanes bench                    replay Relate's real PR history (offline, deterministic)
   lanes export                   write that replay into lanes.rl, a Relate file anyone can query
@@ -197,6 +200,27 @@ def land(lane: str) -> None:
     print(f"{lane} landed: claims released, waiting lanes notified")
 
 
+PUSH_QUERY = ("MATCH p = (:Lane)-[:CHANGES|USES|COLLIDES]->() RETURN p; "
+              "MATCH (r:Run) RETURN r")
+
+
+def push(args: list[str]) -> int:
+    """`relate push` the lanes and what they touch: a Relate file in, a Neo4j/Aura graph out.
+    COLLIDES is keyed by the definition, so two collisions between one pair of PRs stay two."""
+    import argparse
+    ap = argparse.ArgumentParser(prog="lanes push")
+    ap.add_argument("--to", required=True, help="env file with NEO4J_URI, NEO4J_USERNAME, NEO4J_PASSWORD")
+    ap.add_argument("--from", dest="src", default=str(STATE / "prs.rl"))
+    ap.add_argument("--dry-run", action="store_true")
+    a = ap.parse_args(args)
+    cmd = [str(RELATE), "push", "--to", a.to, "-d", a.src, "--query", PUSH_QUERY,
+           "--merge-key", "Lane:name", "--merge-key", "Def:key", "--merge-key", "Run:repo,main", "--rel-key", "COLLIDES:key",
+           "--rel-key", "CHANGES:file", "--rel-key", "USES:file"]
+    if a.dry_run:
+        cmd.append("--dry-run")
+    return subprocess.run(cmd).returncode
+
+
 def status() -> None:
     from lanes import graph
     print(json.dumps(graph.state(), indent=1))
@@ -218,6 +242,8 @@ def main() -> None:
         land(a[1])
     elif cmd == "status":
         status()
+    elif cmd == "push":
+        sys.exit(push(a[1:]))
     elif cmd == "check":
         sys.exit(check(a[1] if len(a) > 1 else "."))
     elif cmd == "prs":
