@@ -1,0 +1,12 @@
+{
+  "kind": "command",
+  "name": "lanes",
+  "version": "0.1.0",
+  "protocol": "2025-06-18",
+  "flags": [
+    {"kind": "repeatable", "name": "lane", "default": []},
+    {"kind": "boolean", "name": "record", "default": false}
+  ],
+  "commit": "per-batch",
+  "executable": "lanes.py"
+}
