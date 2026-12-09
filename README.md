@@ -1,20 +1,45 @@
+<div align="center">
+
 # Lanes
 
-[![verify](https://github.com/Maheswar-Sah00/lanes/actions/workflows/verify.yml/badge.svg)](https://github.com/Maheswar-Sah00/lanes/actions/workflows/verify.yml) [![open PRs](https://github.com/Maheswar-Sah00/lanes/actions/workflows/open-prs.yml/badge.svg)](https://github.com/Maheswar-Sah00/lanes/actions/workflows/open-prs.yml) ![Relate 1.6.0](https://img.shields.io/badge/Relate-1.6.0-000?labelColor=c9f04d) ![Claude Code plugin](https://img.shields.io/badge/Claude_Code-plugin-000) · **[Try the replay in your browser](https://maheswar-sah00.github.io/lanes/web/)**
+**Clean merge. Unbroken main.**
 
-Two coding agents, two branches, one clean git merge, and main no longer compiles. Lanes gives parallel agents one shared Relate graph and holds the edit that would break the other agent's work, before it is written.
+Parallel coding agents share one Relate graph. Lanes holds the edit that would break another agent's branch, before it is written.
 
-![The Lanes dashboard: lane-a is held because it wants to use RouteSink, which lane-b renamed to MatchedSink](docs/dashboard-held.png)
+[![verify](https://github.com/Maheswar-Sah00/lanes/actions/workflows/verify.yml/badge.svg)](https://github.com/Maheswar-Sah00/lanes/actions/workflows/verify.yml) [![open PRs](https://github.com/Maheswar-Sah00/lanes/actions/workflows/open-prs.yml/badge.svg)](https://github.com/Maheswar-Sah00/lanes/actions/workflows/open-prs.yml) ![Relate 1.6.0](https://img.shields.io/badge/Relate-1.6.0-000?labelColor=c9f04d) ![Claude Code plugin](https://img.shields.io/badge/Claude_Code-plugin-000) ![License](https://img.shields.io/badge/license-Apache--2.0-000)
+
+**[Try it in your browser](https://maheswar-sah00.github.io/lanes/web/)** · [Judges: start here](JUDGES.md) · [Architecture](#architecture) · [Evidence](evidence)
+
+</div>
+
+![The real Lanes dashboard during the demo: lane-a is held because its edit uses RouteSink, which lane-b renamed to MatchedSink. A person picks Wait, Let it through or Refuse.](docs/img/dashboard-held.png)
+
+<sub>The dashboard during a real run of `lanes demo`: the two real commits of Relate PRs #150 and #132, written by two lanes. lane-a's edit to `route.rs` is held before it is written.</sub>
+
+## At a glance
+
+All numbers are real, recomputed by CI on every push, and stored in Relate files you can query without Lanes.
+
+| | |
+|---|---|
+| **Real breaks on Relate's main, caught before the edit** | **3 of 3** (#132 × #150, #1095 × #1100, #1030 × #1095) |
+| PR pairs Lanes interrupts, replaying 980 merged PRs | **1.2%**, against 10.1% for file locking |
+| Relate's open PRs today: pairs held → proven by `cargo check` | 11 held → **2 fail to compile together and pass apart**, 5 stop at a git conflict, 0 false holds proven |
+| Double claims when 8 lanes race for one definition, 100 races | **0 of 100** with a Relate transaction, 100 of 100 with check-then-write |
+| Two real Claude Code agents, end to end | lane-a held before its first edit, waits, rebases, rewrites against `MatchedSink`; 157 s |
+| Hook start / gate check on Relate's real files | about 0.3 s / 80 to 850 ms |
+| Definitions indexed at the demo's base commit | 31,273 |
+| Tests | 28 unit + 4 live (pytest), CI on Linux, macOS and Windows |
 
 ### Judges: start here ([JUDGES.md](JUDGES.md) has the three steps on one page)
 
 1. **No install, 30 seconds:** [the replay in your browser](https://maheswar-sah00.github.io/lanes/web/). Relate runs in the page (WebAssembly) and runs the gate's Cypher on the three real breaks in Relate's own history. In **Break main yourself**, edit two lanes and get held live: tree-sitter parses your edit in the browser and Relate runs `rules/collisions.cypher` unchanged.
 2. **The evidence, stock Relate only:** `relate -d lanes.rl "MATCH (a:PR)-[:IN]->(x:Break)<-[:IN]-(b:PR), (x)-[:FIXED_BY]->(f:PR) WHERE a.number < b.number RETURN a.number, b.number, x.key, f.number"`
 3. **The incident, without and with Lanes, 2 minutes:** `python lanes/cli.py demo --auto` (needs Python 3.11+ and git; it fetches the Relate binary itself and checks its SHA-256).
-4. **Every number re-derived on a clean machine:** the [verify workflow](https://github.com/Maheswar-Sah00/lanes/actions/workflows/verify.yml) recomputes the replay, runs a real `cargo check`: each PR compiles alone, and git's clean merge of #150 and #132 fails on `RouteSink`. With Lanes the held agent rebased onto #150 *before* merging, so the slip in its rewrite (`MatchedSink<'_>`, which takes two lifetimes) fails on its own branch instead of on main, and the compiler's one-line fix, the same line #155 changed, makes it compile. It also runs the live checks on Relate 1.6.0's Linux binary.
-5. **Relate's open pull requests today:** [evidence/open-prs-2026-12-09](evidence/open-prs-2026-12-09).
+4. **Every number re-derived on a clean machine:** the [verify workflow](https://github.com/Maheswar-Sah00/lanes/actions/workflows/verify.yml) recomputes the replay, runs a real `cargo check`: each PR compiles alone, and git's clean merge of #150 and #132 fails on `RouteSink`. With Lanes the held agent rebased onto #150 *before* merging, so the slip in its rewrite (`MatchedSink<'_>`, which takes two lifetimes) fails on its own branch instead of on main, and the compiler's one-line fix, the same line #155 changed, makes it compile. It also runs the live checks on Relate 1.6.0's binaries for Linux, macOS and Windows.
+5. **Relate's open pull requests today, compiled:** [evidence/open-prs-verified-2026-12-09](evidence/open-prs-verified-2026-12-09).
 
-**Contents:** [Use case](#use-case) · [Results](#results) · [Architecture](#architecture) · [How it uses Relate](#how-it-uses-relate) · [Setup and run](#setup-and-run) · [How it decides](#how-it-decides) · [Repository layout](#repository-layout) · [Checks](#checks) · [Limits](#limits)
+**Contents:** [Use case](#use-case) · [Screenshots](#screenshots) · [Results](#results) · [Architecture](#architecture) · [How it uses Relate](#how-it-uses-relate) · [Setup and run](#setup-and-run) · [How it decides](#how-it-decides) · [Repository layout](#repository-layout) · [Checks](#checks) · [Limits](#limits)
 
 ## Use case
 
@@ -32,9 +57,29 @@ This is what happens when several agents work on one repo at once. Each agent is
 
 The relationships that matter are between lanes and code: which lane **changed** which definition (renamed, deleted, or changed its signature), which lane **started using** which definition, which lane is **waiting for** which. A conflict is a short path in that graph: `(lane-a)-[:USES]->(RouteSink)<-[:CHANGES]-(lane-b)`. A deadlock is a cycle: `(lane-a)-[:WAITS_FOR]->(lane-b)-[:WAITS_FOR]->(lane-a)`.
 
-### Results
+## Screenshots
 
-Replay of Relate's own history: 980 merged pull requests that change Rust code, 10,971 pairs that were open at the same time (`lanes bench`, offline, deterministic).
+Every screenshot is the real app: the dashboard during one run of `lanes demo` on Relate's real commits, and the live site.
+
+| 1. Held before the edit | 2. A person chose Wait | 3. lane-b landed, lane-a told to rebase |
+|---|---|---|
+| ![Held](docs/img/dashboard-held.png) | ![Waiting](docs/img/dashboard-waiting.png) | ![Landed](docs/img/dashboard-landed.png) |
+| The red signal is where the two lanes meet: lane-a wants `RouteSink`, lane-b renamed it. Each lane's other definitions are ticks, counted under its name. | The agent in lane-a is paused on this edit. The person can still let it through or refuse it. | lane-b's track curves into main. The agent in lane-a got: "`RouteSink` is now `MatchedSink`. Run `git rebase lanes-main` in this worktree, then redo this edit against the new code." |
+
+| Break main yourself (the gate in your browser) | How it works (animated on the site) |
+|---|---|
+| ![The playground: both lanes edited, lane-a held, and the lane graph in Relate](docs/img/playground-held.png) | ![The animated architecture: two agents, the Lanes daemon, Relate, and the dashboard](docs/img/how-it-works.png) |
+| tree-sitter (WebAssembly) parses each lane's edit; Relate (WebAssembly) runs `rules/collisions.cypher` unchanged and prints the lane graph. | The five steps of one held edit, played in a loop on the site. |
+
+| The site, light | The site, dark |
+|---|---|
+| ![The Lanes site in the light theme](docs/img/site-light.png) | ![The Lanes site in the dark theme](docs/img/site-dark.png) |
+
+## Results
+
+### Replay of Relate's history
+
+980 merged pull requests that change Rust code, 10,971 pairs that were open at the same time (`lanes bench`, offline, deterministic).
 
 | | Real breaks on main caught before the edit | Pairs interrupted |
 |---|---|---|
@@ -43,43 +88,98 @@ Replay of Relate's own history: 980 merged pull requests that change Rust code, 
 
 Lanes catches every real break and interrupts about 8 times less often than locking files.
 
-**On Relate's open pull requests today** (`lanes prs`, 9 Dec): 21 open, 18 change Rust, 153 pairs. File locking would hold 37 of them; Lanes holds 10. One of them you can check by hand in five minutes: [#1375](https://github.com/relatedb/relate/pull/1375) moves `common::first_column_strings` into `common::rows` with no re-export, and [#1349](https://github.com/relatedb/relate/pull/1349) adds a test that imports it from `common` ([evidence](evidence/open-prs-2026-12-09)).
+### Relate's open pull requests, compiled
+
+`lanes prs --verify` (9 Dec, main `96fb527f4b`): 18 open PRs, 16 change Rust, 120 pairs. File locking would hold 34 of them; Lanes holds 11. Then each held pair is compiled on today's main three times, with `cargo check --tests --keep-going` on Relate's pinned Rust 1.99.1: PR A's files alone, PR B's alone, and both.
+
+| Verdict | Pairs | What it means |
+|---|---|---|
+| **Breaks** | **2** | an error only the two together cause, naming the held definition |
+| Git conflict | 5 | both PRs edit the same lines; git stops the merge, so the break is not silent |
+| Inconclusive | 4 | one PR is too stale against main to compile alone, so a clean result would prove nothing |
+| Compiles (a false hold) | 0 | |
+
+The two breaks, both `error[E0432]` in a new test file:
+- [#1375](https://github.com/relatedb/relate/pull/1375) moves the test helpers out of `common` with no re-export; [#1349](https://github.com/relatedb/relate/pull/1349) adds a test importing `common::first_column_strings` and `common::first_column_ints`.
+- The same move breaks [#1501](https://github.com/relatedb/relate/pull/1501), which imports `common::connection`.
+
+Each PR passes alone; whichever merges second, git merges it cleanly and that test binary stops compiling. Full table and every error: [evidence/open-prs-verified-2026-12-09](evidence/open-prs-verified-2026-12-09). The [open-prs workflow](.github/workflows/open-prs.yml) repeats this every day.
 
 ## Architecture
 
-Lanes has one live path, which every agent edit goes through, and one offline path, which produced the evidence.
+### System design
+
+Three paths share one gate: the **live path** every agent edit goes through, the **pull-request path** that checks a repo's open PRs every day, and the **evidence path** that replays history into a single Relate file and serves it to a browser.
 
 ```mermaid
-flowchart LR
-  subgraph WT["One git worktree per agent"]
-    A["Claude Code<br/>lane-a"]
-    B["Claude Code<br/>lane-b"]
-    O["Any other agent<br/>or a person"]
+%%{init: {'theme': 'neutral'}}%%
+flowchart TB
+  subgraph DEV["Developer machine"]
+    direction TB
+    subgraph WT["git worktrees, one per lane"]
+      A["Claude Code · lane-a<br/>.claude/settings.json hooks<br/>.mcp.json · lanes skill"]
+      B["Claude Code · lane-b"]
+      O["Any agent or person<br/>Codex, Cursor, an editor"]
+    end
+    HK["hook.py + fast.py<br/>stdlib, raw socket<br/>starts in about 0.3 s"]
+    PC["git pre-commit<br/>lanes check"]
+    subgraph LD["Lanes daemon · lanes/daemon.py · :7493"]
+      FP["Footprint<br/>tree-sitter-rust<br/>before vs after the edit"]
+      RS["Resolve<br/>rules/resolve.cypher<br/>name or path to Def"]
+      GT["Gate<br/>rules/collisions.cypher<br/>rules/deadlock.cypher"]
+      HD["Holds<br/>wait · let through · refuse<br/>wake on land"]
+      API["/api/state · /api/decide"]
+    end
+    subgraph RL["relate serve 1.6.0 · one process"]
+      HTTP["HTTP Query API :7491"]
+      MCP["MCP :7492<br/>read_cypher · get_schema"]
+      BOLT["Bolt :7687"]
+      ST[(".lanes/store<br/>directory store<br/>Lane · Def · Claim · Hold")]
+    end
+    DB["Dashboard<br/>lanes/dashboard.html<br/>a person decides"]
+    EXT["relate run lanes<br/>Relate extension"]
   end
-  subgraph LD["Lanes daemon · lanes/daemon.py"]
-    F["Footprint<br/>tree-sitter-rust<br/>lanes/footprint.py"]
-    G["Gate<br/>rules/collisions.cypher<br/>rules/deadlock.cypher"]
-  end
-  R[("Relate<br/>relate serve<br/>.lanes/store")]
-  H["Dashboard<br/>a person decides"]
-  N[("Neo4j / Aura")]
-  X["relate run lanes<br/>Relate extension"]
 
-  A -- "PreToolUse / PostToolUse hook" --> F
-  B -- "hook" --> F
-  O -- "git pre-commit: lanes check" --> F
-  F --> G
-  G <-- "HTTP, Cypher, transactions" --> R
-  G -- "hold" --> H
-  H -- "wait · let through · refuse" --> G
-  A -. "MCP: read_cypher, get_schema" .-> R
-  X -. "MCP" .-> R
-  R -- "lanes push → relate push" --> N
+  subgraph CI["GitHub Actions"]
+    VF["verify.yml<br/>replay · cargo check · live<br/>Linux, macOS, Windows"]
+    OP["open-prs.yml, daily<br/>lanes prs --verify<br/>cargo check of held pairs"]
+  end
+
+  subgraph EV["Evidence, committed"]
+    LRL[("lanes.rl<br/>980 PRs, 3 breaks<br/>single-file store")]
+    PRL[("prs.rl<br/>open PRs, COLLIDES")]
+  end
+
+  subgraph WEB["Browser, GitHub Pages"]
+    WS["web/index.html<br/>Relate WASM + tree-sitter WASM<br/>replay · playground · Cypher console"]
+  end
+
+  N[("Neo4j / Aura<br/>team-wide view")]
+  GH["relatedb/relate<br/>history and open PRs"]
+
+  A -- "PreToolUse / PostToolUse" --> HK
+  B -- "PreToolUse / PostToolUse" --> HK
+  O -- "git commit" --> PC
+  HK --> FP
+  PC --> FP
+  FP --> RS --> GT --> HD
+  RS <--> HTTP
+  GT <-- "Cypher, explicit transactions" --> HTTP
+  HD --> API <--> DB
+  HTTP --- ST
+  MCP --- ST
+  BOLT --- ST
+  A -. "who uses this?" .-> MCP
+  EXT -. "MCP" .-> MCP
+  ST -- "lanes push → relate push" --> N
+  GH --> VF --> LRL --> WS
+  GH --> OP --> PRL
+  PRL -- "lanes push" --> N
 
   classDef relate fill:#000,color:#fff,stroke:#c9f04d,stroke-width:2px
   classDef person fill:#c9f04d,color:#000,stroke:#000
-  class R,N relate
-  class H person
+  class ST,LRL,PRL,N,HTTP,MCP,BOLT relate
+  class DB person
 ```
 
 | Component | File | Job |
@@ -91,7 +191,19 @@ flowchart LR
 | Gate | [`rules/`](rules) | the Cypher the daemon runs, unchanged: a collision is a path, a deadlock is a cycle |
 | Graph client | [`lanes/graph.py`](lanes/graph.py) | every read and write to `relate serve`, claims in explicit transactions |
 | Dashboard | [`lanes/dashboard.html`](lanes/dashboard.html) | the lanes as tracks, the held edits, and the three buttons |
+| Open-PR gate | [`lanes/prs.py`](lanes/prs.py), [`action.yml`](action.yml) | every open PR becomes a lane in a single-file store; the same `collisions.cypher` decides |
+| Compiler check | [`lanes/verify.py`](lanes/verify.py) | `cargo check` of each held pair on main: A, B, A+B |
 | Extension | [`extensions/lanes`](extensions/lanes) | the gate as a Relate extension: `relate run lanes` on any store |
+| Browser | [`web/index.html`](web/index.html) | Relate and tree-sitter as WebAssembly: the replay, the playground and a Cypher console |
+
+### Ports and protocols
+
+| Port | Process | Protocol | Used by |
+|---|---|---|---|
+| 7491 | `relate serve` | HTTP Query API v2 | the daemon's every read and write |
+| 7492 | `relate serve` | MCP (streamable HTTP) | each agent (`.mcp.json`), the Relate extension |
+| 7687 | `relate serve` | Bolt | Neo4j Browser, any Neo4j driver |
+| 7493 | Lanes daemon | HTTP + raw socket | the hooks, the dashboard (`/api/state`, `/api/decide`) |
 
 ### One held edit, step by step
 
@@ -103,7 +215,7 @@ sequenceDiagram
   participant D as Lanes daemon
   participant R as Relate
   participant P as Person (dashboard)
-  B->>D: PostToolUse: route.rs renamed RouteSink
+  B->>D: PostToolUse: sink.rs renamed RouteSink
   D->>R: lane-b CHANGES RouteSink (rename, to MatchedSink)
   A->>D: PreToolUse: the edit adds a use of RouteSink
   D->>D: footprint: lane-a starts using RouteSink
@@ -129,15 +241,29 @@ flowchart LR
 
 `Lane.name`, `Def.key`, `Claim.key` and `Hold.id` carry uniqueness constraints. A `Claim` and a `Hold` name their lanes in properties. The uniqueness constraint on `Claim.key` is what makes Relate refuse the second of two racing claims.
 
-### The offline path: the evidence
+### The pull-request path
+
+```mermaid
+flowchart LR
+  GH["gh pr list<br/>open PRs"] --> F["git fetch<br/>refs/pull/N/head"]
+  F --> FP["footprint per PR<br/>merge base vs head"]
+  FP --> S[("prs.rl<br/>Lane per PR")]
+  S --> C["collisions.cypher<br/>per lane"]
+  C --> H["11 held pairs"]
+  H --> V["verify.py<br/>cargo check<br/>A · B · A+B"]
+  V --> R["breaks · conflict<br/>inconclusive · compiles"]
+  classDef relate fill:#000,color:#fff,stroke:#c9f04d,stroke-width:2px
+  class S relate
+```
+
+### The evidence path
 
 ```mermaid
 flowchart LR
   GH["relatedb/relate<br/>980 merged PRs"] --> BE["lanes bench"] --> RL[("lanes.rl<br/>single file, committed")]
   RL --> WX["lanes/web_export.py"] --> WEB["web/ · Relate WASM<br/>in the browser"]
-  OP["open PRs today"] --> PR["lanes prs<br/>GitHub Action"] --> PRL[(".lanes/prs.rl")]
   classDef relate fill:#000,color:#fff,stroke:#c9f04d,stroke-width:2px
-  class RL,PRL relate
+  class RL relate
 ```
 
 ## How it uses Relate
@@ -243,7 +369,7 @@ The hook itself is a small stdlib script that forwards to the daemon, so it star
 ## Repository layout
 
 ```
-lanes/                 the tool: cli, daemon, hook, footprint, graph client, dashboard, replay, prs
+lanes/                 the tool: cli, daemon, hook, footprint, graph client, dashboard, replay, prs, verify
 rules/                 the gate's Cypher, run as-is by the daemon and the extension
 extensions/lanes/      the gate as a Relate extension (relate run lanes)
 .claude-plugin/ hooks/ skills/   the Claude Code plugin: hooks and the lanes skill
@@ -253,13 +379,14 @@ checks/                the checks in the table below
 lanes.rl               the replay of Relate's history, a single-file Relate store
 web/                   the browser replay: Relate's WebAssembly build + replay.json
 data/                  Relate's 31,273 definitions at the demo's base commit
-evidence/              two real agents' transcripts; Relate's open PRs on 9 Dec
-.github/workflows/     verify (replay, cargo check, live checks on Linux) and open-prs (daily)
+evidence/              two real agents' transcripts; Relate's open PRs on 9 Dec, scanned and compiled
+docs/img/              the screenshots in this README, from the real app
+.github/workflows/     verify (replay, cargo check, live checks on Linux, macOS, Windows) and open-prs (daily, compiled)
 ```
 
 ## Checks
 
-`python -m pytest` runs the unit tests in [`tests/`](tests) in a few seconds, with nothing running: footprints, the gate's Cypher from [`rules/`](rules) on an embedded Relate store, the committed evidence, and the pre-commit hook. `python -m pytest -m live` runs checks 1, 2, 5 and 8 below on the real `relate serve` and Lanes daemon. CI runs both on every push.
+`python -m pytest` runs the 28 unit tests in [`tests/`](tests) in seconds, with nothing running: footprints, the gate's Cypher from [`rules/`](rules) on an embedded Relate store, the committed evidence, the pre-commit hook, and the compiler check's file layering. `python -m pytest -m live` runs checks 1, 2, 5 and 8 below on the real `relate serve` and Lanes daemon. CI runs both on every push.
 
 | Check | What it proves |
 |---|---|
@@ -277,8 +404,9 @@ evidence/              two real agents' transcripts; Relate's open PRs on 9 Dec
 ## Limits
 
 - Rust only, one language, by design. References are matched by name and path, not by full type resolution, so a bare name defined in more than one place is never matched; that is what keeps interruptions at 1.2%, and it can miss a break through such a name.
-- The real `cargo check` runs in CI on Linux (Rust is not installed on the machine Lanes was built on). It showed that the real agent's rewrite in check 6 still had a lifetime error: Lanes makes the agent rebase before it merges, so such an error is caught on its own branch; it does not write correct code for the agent.
-- Developed and tested on Windows 11 with Python 3.12 and Relate 1.6.0.
+- `cargo check` runs in CI, and locally in a Rust 1.99.1 container (Rust is not installed on the machine Lanes was built on). It showed that the real agent's rewrite in check 6 still had a lifetime error: Lanes makes the agent rebase before it merges, so such an error is caught on its own branch; it does not write correct code for the agent.
+- On open PRs, 4 of 11 held pairs could not be settled by the compiler because one PR does not compile alone against today's main; they are reported as inconclusive, not as breaks.
+- Developed on Windows 11 with Python 3.12 and Relate 1.6.0; CI runs on Linux, macOS and Windows.
 
 ## Built with
 
