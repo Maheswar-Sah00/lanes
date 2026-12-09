@@ -96,8 +96,11 @@ jobs:
       - name: Eight lanes, 100 races
         run: |
           python checks/c2_contention.py | tee -a "$GITHUB_STEP_SUMMARY" | grep -q "CHECK 2: PASS"
-      - name: Hold, wait, land, rebase; reverse; refuse; deadlock
+      - name: Hold, wait, land, rebase; reverse; refuse; deadlock; stale; pre-commit
         run: |
           python checks/c5_live.py | tee c5.txt && grep -q "CHECK 5: PASS" c5.txt
+      - name: "Check 8: the gate as a Relate extension (relate run lanes)"
+        run: |
+          python checks/c8_extension.py | tee c8.txt && grep -q "CHECK 8: PASS" c8.txt
       - if: always()
         run: tail -50 .lanes/daemon.log .lanes/serve.log || true

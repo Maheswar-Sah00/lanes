@@ -31,6 +31,8 @@ Replay of Relate's own history: 980 merged pull requests that change Rust code, 
 
 Lanes catches every real break and interrupts about 8 times less often than locking files.
 
+**On Relate's open pull requests today** (`lanes prs`, 9 Dec): 21 open, 18 change Rust, 153 pairs. File locking would hold 37 of them; Lanes holds 10. One of them you can check by hand in five minutes: [#1375](https://github.com/relatedb/relate/pull/1375) moves `common::first_column_strings` into `common::rows` with no re-export, and [#1349](https://github.com/relatedb/relate/pull/1349) adds a test that imports it from `common` ([evidence](evidence/open-prs-2026-12-09)).
+
 ## How it uses Relate
 
 - **Mode: directory**, served by `relate serve`, for the live lane graph (`.lanes/store`). **Single file** for the replay (`lanes.rl`, committed).
@@ -55,6 +57,7 @@ Lanes catches every real break and interrupts about 8 times less often than lock
   Same result with no pause between the check and the write, and with a 2 ms pause.
 - **The gate is Cypher.** The exact queries the daemon runs are in [`rules/`](rules): [`collisions.cypher`](rules/collisions.cypher), [`deadlock.cypher`](rules/deadlock.cypher) (a variable-length `WAITS_FOR` path back to the lane), [`resolve.cypher`](rules/resolve.cypher).
 - **Embedded and served at once.** The replay is written by the embedded Python binding into a single file; the live graph is a directory store behind `relate serve` with HTTP, MCP and Bolt on one process. No database server to install.
+- **The gate is a Relate extension.** `relate extension install lanes --from extensions/lanes`, then `relate run lanes -d <store>` runs the same two rules over any store holding lanes, with no Lanes code and nothing to install: Relate hosts the store, and the extension asks it over MCP ([`extensions/lanes`](extensions/lanes), check 8).
 - **Agents can ask the graph themselves.** Each lane's `.mcp.json` points Claude Code at Relate's MCP surface (`read_cypher`, `get_schema`), so an agent can check "who changed what I am about to use?" before it starts.
 
 ## Setup and run
@@ -77,6 +80,24 @@ python -m venv .venv && .venv/bin/pip install -r requirements.txt   # Windows: .
 | The replay in a browser, nothing installed | open https://maheswar-sah00.github.io/lanes/web/ (or `python -m http.server -d web` and open http://127.0.0.1:8000) | Relate running in the page (WebAssembly) runs the gate's Cypher on each real break and on the 125 other pairs Lanes would have held |
 
 `lanes demo` clones relatedb/relate once (about 45 MB), starts `relate serve` and the Lanes daemon, and needs no agent or API key.
+
+### Any agent, any pull request
+
+| Who | How Lanes sees them | What stops a break |
+|---|---|---|
+| Claude Code | `PreToolUse` and `PostToolUse` hooks, written by `lanes init` | the edit is held before it is written |
+| Any other agent or a person (Codex, Cursor, Aider, an editor) | a git `pre-commit` hook in every worktree, written by `lanes init` | `git commit` is refused, with the reason (`lanes check`) |
+| Open pull requests | `lanes prs --repo OWNER/NAME`, or the GitHub Action below | a report of which pairs break main together, in a Relate file |
+
+```yaml
+# .github/workflows/lanes.yml in any Rust repo
+on: { schedule: [{ cron: "0 6 * * *" }], workflow_dispatch: {} }
+jobs:
+  lanes:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: Maheswar-Sah00/lanes@main
+```
 
 ### With real agents
 
@@ -111,8 +132,13 @@ The hook itself is a small stdlib script that forwards to the daemon, so it star
 | `checks/c1_claims.py` | Relate refuses the second of two racing claims (`write-write conflict`) |
 | `checks/c2_contention.py` | 8 lanes, 100 races: 0 double claims with Relate transactions, 100 without |
 | `checks/c3_footprints.py` | each of the three real breaks yields exactly one collision, on the definition that broke |
-| `checks/c5_live.py` | hold, wait then land then rebase, the reverse direction, and deadlock, through the real daemon |
+| `checks/c5_live.py` | hold, wait then land then rebase, the reverse direction, deadlock, a lane that has not rebased onto a landed rename (refused at once), and a commit from an agent with no hook (refused by the pre-commit hook), through the real daemon |
+| `checks/c8_extension.py` | the extension's Cypher is the text of `rules/`; `relate run lanes` holds the #132/#150 pair, writes `COLLIDES` back, and names a deadlock |
 | `checks/c6_agents.py` | two real Claude Code agents (transcripts in [`evidence/two-agents-2026-12-09`](evidence/two-agents-2026-12-09)): lane-b renames `RouteSink`; lane-a, told nothing, is held before its first edit, waits, is told to rebase, rebases, and rewrites its method against `MatchedSink`. The merged result has no `RouteSink` left. 157 s end to end. |
+
+## Related work
+
+[Lanekeeper](https://dev.to/lanekeeper/run-multiple-ai-coding-agents-without-breaking-your-code-1ilo) also stops parallel agents from using a symbol another agent renamed, through a Claude Code hook, with a fixed set of rules per lane. Lanes differs in three ways: every lane's footprint lives in one shared graph, so a conflict is a Cypher path you can query, and a deadlock is a cycle; races between lanes are settled by Relate's transactions (check 2); and it is measured on a real project's history, against file locking, with the three real breaks as ground truth. Tools that run agents in parallel worktrees (Conductor, Emdash, Superset) give each agent its own branch, but none of them checks one branch against another; Lanes adds that check to any of them through the worktree's hooks.
 
 ## Limits
 
