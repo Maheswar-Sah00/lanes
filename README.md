@@ -31,7 +31,22 @@ All numbers are real, recomputed by CI on every push, and stored in Relate files
 | Definitions indexed at the demo's base commit | 31,273 |
 | Tests | 28 unit + 4 live (pytest), CI on Linux, macOS and Windows |
 
-### Judges: start here ([JUDGES.md](JUDGES.md) has the three steps on one page)
+## Relate is the engine
+
+Lanes is a thin layer over Relate: the gate, the race-settling and the evidence all run inside Relate. Details: [Why this only works on Relate](#why-this-only-works-on-relate).
+
+| Relate feature | What Lanes does with it |
+|---|---|
+| `relate serve`: HTTP, MCP and Bolt in one process | every agent's hook asks the shared graph before each edit, in about 80 to 850 ms |
+| Cypher | the gate itself is three Cypher files in [`rules/`](rules); a deadlock is a variable-length `WAITS_FOR` path |
+| Transactions and a uniqueness constraint | settle races between lanes: **0 of 100** double claims, against 100 of 100 without them |
+| MCP (`read_cypher`, `get_schema`) | agents ask "who changed what I am about to use?" before they start |
+| Directory store and single-file `.rl` | the live lane graph, and the committed 980-PR replay anyone can open with the stock `relate` CLI |
+| WebAssembly build | [the browser playground](https://maheswar-sah00.github.io/lanes/web/) runs the same `rules/*.cypher` on Relate in your page |
+| Extensions | `relate run lanes` runs the gate with no Lanes code installed |
+| `relate push` | hands the lane graph to Neo4j or Aura for a team-wide view (`--dry-run` shows the statements) |
+
+## Judges: start here ([JUDGES.md](JUDGES.md) has the three steps on one page)
 
 1. **No install, 30 seconds:** [the replay in your browser](https://maheswar-sah00.github.io/lanes/web/). Relate runs in the page (WebAssembly) and runs the gate's Cypher on the three real breaks in Relate's own history. In **Break main yourself**, edit two lanes and get held live: tree-sitter parses your edit in the browser and Relate runs `rules/collisions.cypher` unchanged.
 2. **The evidence, stock Relate only:** `relate -d lanes.rl "MATCH (a:PR)-[:IN]->(x:Break)<-[:IN]-(b:PR), (x)-[:FIXED_BY]->(f:PR) WHERE a.number < b.number RETURN a.number, b.number, x.key, f.number"`
