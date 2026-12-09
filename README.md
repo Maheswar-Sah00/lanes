@@ -4,6 +4,16 @@
 
 Two coding agents, two branches, one clean git merge, and main no longer compiles. Lanes gives parallel agents one shared Relate graph and holds the edit that would break the other agent's work, before it is written.
 
+![The Lanes dashboard: lane-a is held because it wants to use RouteSink, which lane-b renamed to MatchedSink](docs/dashboard-held.png)
+
+### Judges: start here
+
+1. **No install, 30 seconds:** [the replay in your browser](https://maheswar-sah00.github.io/lanes/web/). Relate runs in the page (WebAssembly) and runs the gate's Cypher on the three real breaks in Relate's own history.
+2. **The evidence, stock Relate only:** `relate -d lanes.rl "MATCH (a:PR)-[:IN]->(x:Break)<-[:IN]-(b:PR), (x)-[:FIXED_BY]->(f:PR) WHERE a.number < b.number RETURN a.number, b.number, x.key, f.number"`
+3. **The incident, without and with Lanes, 2 minutes:** `python lanes/cli.py demo --auto` (needs Python 3.11+ and git; it fetches the Relate binary itself and checks its SHA-256).
+4. **Every number re-derived on a clean machine:** the [verify workflow](https://github.com/Maheswar-Sah00/lanes/actions/workflows/verify.yml) recomputes the replay, runs a real `cargo check` of git's clean merge of #150 and #132 (it fails on `RouteSink`; with Lanes' held agent's commit it passes), and runs the live checks on Relate 1.6.0's Linux binary.
+5. **Relate's open pull requests today:** [evidence/open-prs-2026-12-09](evidence/open-prs-2026-12-09).
+
 ## Use case
 
 On 10 Nov 2026, two pull requests to Relate itself merged seven minutes apart:
@@ -63,7 +73,7 @@ Lanes catches every real break and interrupts about 8 times less often than lock
 
 ## Setup and run
 
-Prerequisites: Python 3.11+, git, and the Relate 1.6.0 binary in `bin/` ([releases](https://github.com/relatedb/relate/releases); on Windows `bin/relate.exe`).
+Prerequisites: Python 3.11+ and git. The Relate 1.6.0 binary for your OS (Linux, macOS, Windows; x64 or arm64) is fetched into `bin/` the first time you run `up` or `demo`, and checked against the checksums of the [v1.6.0 release](https://github.com/relatedb/relate/releases/tag/v1.6.0) (`python lanes/cli.py get-relate` does only that).
 
 ```bash
 git clone https://github.com/Maheswar-Sah00/lanes && cd lanes
@@ -146,7 +156,7 @@ The hook itself is a small stdlib script that forwards to the daemon, so it star
 
 ## Related work
 
-[Lanekeeper](https://dev.to/lanekeeper/run-multiple-ai-coding-agents-without-breaking-your-code-1ilo) also stops parallel agents from using a symbol another agent renamed, through a Claude Code hook, with a fixed set of rules per lane. Lanes differs in three ways: every lane's footprint lives in one shared graph, so a conflict is a Cypher path you can query, and a deadlock is a cycle; races between lanes are settled by Relate's transactions (check 2); and it is measured on a real project's history, against file locking, with the three real breaks as ground truth. Tools that run agents in parallel worktrees (Conductor, Emdash, Superset) give each agent its own branch, but none of them checks one branch against another; Lanes adds that check to any of them through the worktree's hooks.
+[Lanekeeper](https://dev.to/lanekeeper/run-multiple-ai-coding-agents-without-breaking-your-code-1ilo) also stops parallel agents from using a symbol another agent renamed, through a Claude Code hook, with a fixed set of rules per lane. Lanes differs in three ways: every lane's footprint lives in one shared graph, so a conflict is a Cypher path you can query, and a deadlock is a cycle; races between lanes are settled by Relate's transactions (check 2); and it is measured on a real project's history, against file locking, with the three real breaks as ground truth. [Midair](https://github.com/tharunkumar3691-source/midair), another entry here, models the same collision as a graph path for Python and asks the agent to call a check before it edits; Lanes enforces it with a hook the agent cannot skip, settles claims with Relate transactions, and replays a real project's history against a baseline. Tools that run agents in parallel worktrees (Conductor, Emdash, Superset) give each agent its own branch, but none of them checks one branch against another; Lanes adds that check to any of them through the worktree's hooks.
 
 ## Limits
 

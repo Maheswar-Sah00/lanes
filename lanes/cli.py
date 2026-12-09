@@ -1,5 +1,7 @@
 """lanes: a shared Relate graph for parallel coding agents.
 
+  lanes get-relate               fetch the Relate 1.6.0 binary for this OS into bin/ (checksum-verified;
+                                 `up` and `demo` do it themselves when it is missing)
   lanes up                       start relate serve (HTTP+MCP+Bolt) and the Lanes daemon
   lanes init REPO BASE LANE...   index REPO at BASE into Relate, make one git worktree per lane,
                                  and wire each worktree's Claude Code hooks + Relate MCP
@@ -52,6 +54,8 @@ def _spawn(args: list[str], logname: str) -> None:
 
 def up() -> None:
     STATE.mkdir(exist_ok=True)
+    from lanes.get_relate import ensure
+    ensure()
     if not _alive(HTTP):
         _spawn([str(RELATE), "serve", "--database", str(STATE / "store"), "--http", str(HTTP),
                 "--mcp", str(MCP), "--bolt", str(BOLT)], "serve.log")
@@ -242,6 +246,9 @@ def main() -> None:
         land(a[1])
     elif cmd == "status":
         status()
+    elif cmd == "get-relate":
+        from lanes.get_relate import ensure
+        print(ensure())
     elif cmd == "push":
         sys.exit(push(a[1:]))
     elif cmd == "check":
