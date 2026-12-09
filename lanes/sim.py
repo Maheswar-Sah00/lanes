@@ -8,7 +8,12 @@ import time
 from pathlib import Path
 
 ROOT = Path(__file__).resolve().parent.parent
-BASE = json.loads((ROOT / ".lanes" / "config.json").read_text()).get("base", "HEAD") if (ROOT / ".lanes" / "config.json").exists() else "HEAD"
+def base() -> str:
+    """The lanes' base commit, read when needed: `lanes init` writes it after this module is imported."""
+    cfg = ROOT / ".lanes" / "config.json"
+    if not cfg.exists():
+        raise RuntimeError("no .lanes/config.json: run `lanes init` (or `lanes demo`) first")
+    return json.loads(cfg.read_text())["base"]
 DEMO = ROOT / "demo"
 SINK = "relate/relate-executor/src/exec/gpm/shortest_route/sink.rs"
 
@@ -42,6 +47,7 @@ def edit(lane, rel, old, new, apply=True):
 
 
 def reset():
+    BASE = base()
     for lane in ("lane-a", "lane-b"):
         subprocess.run(["git", "-C", str(DEMO / lane), "reset", "-q", "--hard", BASE], check=True)
         subprocess.run(["git", "-C", str(DEMO / lane), "clean", "-fdq", "--", "relate"], check=True)
