@@ -8,7 +8,7 @@ Two coding agents, two branches, one clean git merge, and main no longer compile
 
 ### Judges: start here ([JUDGES.md](JUDGES.md) has the three steps on one page)
 
-1. **No install, 30 seconds:** [the replay in your browser](https://maheswar-sah00.github.io/lanes/web/). Relate runs in the page (WebAssembly) and runs the gate's Cypher on the three real breaks in Relate's own history.
+1. **No install, 30 seconds:** [the replay in your browser](https://maheswar-sah00.github.io/lanes/web/). Relate runs in the page (WebAssembly) and runs the gate's Cypher on the three real breaks in Relate's own history. In **Break main yourself**, edit two lanes and get held live: tree-sitter parses your edit in the browser and Relate runs `rules/collisions.cypher` unchanged.
 2. **The evidence, stock Relate only:** `relate -d lanes.rl "MATCH (a:PR)-[:IN]->(x:Break)<-[:IN]-(b:PR), (x)-[:FIXED_BY]->(f:PR) WHERE a.number < b.number RETURN a.number, b.number, x.key, f.number"`
 3. **The incident, without and with Lanes, 2 minutes:** `python lanes/cli.py demo --auto` (needs Python 3.11+ and git; it fetches the Relate binary itself and checks its SHA-256).
 4. **Every number re-derived on a clean machine:** the [verify workflow](https://github.com/Maheswar-Sah00/lanes/actions/workflows/verify.yml) recomputes the replay, runs a real `cargo check`: each PR compiles alone, and git's clean merge of #150 and #132 fails on `RouteSink`. With Lanes the held agent rebased onto #150 *before* merging, so the slip in its rewrite (`MatchedSink<'_>`, which takes two lifetimes) fails on its own branch instead of on main, and the compiler's one-line fix, the same line #155 changed, makes it compile. It also runs the live checks on Relate 1.6.0's Linux binary.

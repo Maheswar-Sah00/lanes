@@ -49,3 +49,41 @@ def test_a_bare_name_defined_twice_never_matches():
     lane_b = file_footprint(SINK, b"pub fn new() {}\n", b"pub fn new(x: u8) {}\n")[:2]
     lane_a = file_footprint(ROUTE, b"fn f() {}\n", b"fn f() { new(); }\n")[:2]
     assert collisions(lane_a, lane_b, Counter({"new": 40})) == []
+
+
+# The browser playground (web/index.html, "Break main yourself") ports this module to JavaScript.
+# Its built-in edits must give the same footprint there as here.
+PLAY_A = """use super::sink::RouteSink;
+
+impl<'a> Route<'a> {
+    fn fan(&self, origin: NodeId, way: Way, out: &mut RouteSink<'_>) -> Result<()> {
+        let (search, row) = self.start(origin, way)?;
+        search.dag_layers(origin, row, out)
+    }
+}
+"""
+PLAY_B = """pub(crate) struct RouteSink<'a> {
+    residual: &'a Residual<'a>,
+    kind: SinkKind<'a>,
+}
+
+impl<'a> RouteSink<'a> {
+    pub(crate) fn offer(&mut self, row: Row) -> Result<bool> {
+        self.kind.push(self.residual, row)
+    }
+}
+"""
+
+
+def test_playground_edits_match_the_browser_port():
+    import re
+    from pathlib import Path
+    page = (Path(__file__).resolve().parent.parent / "web" / "index.html").read_text(encoding="utf-8")
+    assert PLAY_A in page and PLAY_B in page              # the page starts from these exact files
+    changes, _, _ = file_footprint("x/sink.rs", PLAY_B.encode(), re.sub(r"\bRouteSink\b", "MatchedSink", PLAY_B).encode())
+    assert {k: v[:2] for k, v in changes.items()} == {"sink::RouteSink": ("rename", "sink::MatchedSink"),
+                                                      "RouteSink::offer": ("rename", "MatchedSink::offer")}
+    fan = re.search(r"const FAN_LAYER = `(.*?)`;", page, re.S).group(1)
+    after = PLAY_A[:PLAY_A.rstrip().rfind("}")].rstrip("\n") + "\n" + fan + "}\n"
+    _, adds, _ = file_footprint("x/route.rs", PLAY_A.encode(), after.encode())
+    assert {"RouteSink", "offer"} <= set(adds)

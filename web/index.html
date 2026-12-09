@@ -182,6 +182,31 @@
   footer .wrap { display: flex; align-items: center; height: 84px; gap: 20px; color: var(--mute); font-size: 14px; }
   footer .wrap > :last-child { margin-left: auto; }
 
+
+  /* playground */
+  .pg { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); background: #0d0d0d; }
+  .pane + .pane { border-left: 1px solid #222; }
+  .ph { display: flex; align-items: center; gap: 10px; padding: 12px 16px; border-bottom: 1px solid #222; color: #9a9a9a; font: 400 12.5px var(--code); }
+  .ph b { color: #fff; font: 500 14px var(--sans); }
+  .act { margin-left: auto; height: 30px; padding: 0 14px; border-radius: 999px; border: 1px solid #333; background: #161616; color: #eee; font: 500 13px var(--sans); cursor: pointer; transition: background .2s, color .2s; }
+  .act:hover { border-color: #777; }
+  .act.next { background: var(--lime); color: #000; border-color: var(--lime); box-shadow: 0 0 0 4px #c9f04d22; }
+  .pane textarea { display: block; white-space: pre; overflow-x: auto; min-height: 270px; padding: 16px 18px; background: transparent; color: #e6e6e6; border: 0; resize: vertical; font: 400 13.5px/1.65 var(--code); tab-size: 4; }
+  .pgout { display: grid; grid-template-columns: minmax(0, 1.1fr) minmax(0, 1fr); border-top: 1px solid var(--line); }
+  #pgverdict { padding: 26px 30px; }
+  #pgverdict .verdict { font-size: 32px; margin-bottom: 12px; }
+  #pgverdict .note { max-width: 56ch; }
+  .decide { display: flex; gap: 8px; margin-top: 16px; flex-wrap: wrap; }
+  .decide button { height: 36px; padding: 0 14px; border-radius: 10px; border: 1px solid var(--line-2); background: var(--card); color: var(--ink); font: 500 14px var(--sans); cursor: pointer; }
+  .decide button:first-child { background: var(--ink); color: var(--bg); border-color: var(--ink); }
+  .decide button.stop { color: var(--signal); }
+  #pgout2 { margin-top: 14px; font-size: 14.5px; color: var(--text); min-height: 1.5em; }
+  #pgedges { padding: 26px 30px; border-left: 1px solid var(--line); font: 400 13px/1.9 var(--code); color: var(--mute); overflow-x: auto; }
+  #pgedges .lbl { font: 400 13.5px var(--sans); color: var(--mute); margin: 0 0 8px; }
+  #pgedges .e { white-space: nowrap; }
+  #pgedges .e b { color: var(--ink); font-weight: 500; }
+  #pgedges .e.hot b.rel { color: var(--signal); }
+  @media (max-width: 900px) { .pg, .pgout { grid-template-columns: minmax(0, 1fr); } .pane + .pane { border-left: 0; border-top: 1px solid #222; } #pgedges { border-left: 0; border-top: 1px solid var(--line); } }
   /* dark theme */
   .arch .wait-t { fill: var(--ink); } .arch .pill.go + .wait-t { fill: #000; }
   .theme { width: 42px; height: 42px; border-radius: 999px; display: grid; place-items: center; border: 1px solid var(--line-2); background: var(--card); color: var(--ink); cursor: pointer; transition: border-color .2s; }
@@ -238,7 +263,7 @@
   <div class="wrap">
     <a class="brand" href="./" aria-label="Lanes home">
       <svg width="22" height="22" viewBox="0 0 22 22" aria-hidden="true"><path d="M3 6h16M3 16h16" stroke="var(--ink)" stroke-width="2.4" stroke-linecap="round"/><circle cx="11" cy="11" r="3.6" fill="var(--lime)" stroke="var(--ink)" stroke-width="1.6"/></svg>Lanes</a>
-    <div class="links"><a href="#replay">Replay</a><a href="#how">How it works</a><a href="#query">Query</a><a href="https://github.com/Maheswar-Sah00/lanes#judges-start-here">Docs</a></div>
+    <div class="links"><a href="#replay">Replay</a><a href="#how">How it works</a><a href="#try">Try it</a><a href="#query">Query</a><a href="https://github.com/Maheswar-Sah00/lanes#judges-start-here">Docs</a></div>
     <div class="nav-r"><a class="host" href="https://github.com/relatedb/relate" target="_blank" rel="noopener"><i>Hackathon</i><b>Relate</b> by Neo4j</a><button class="theme" id="theme" aria-label="Switch between light and dark"><svg class="moon" width="18" height="18" viewBox="0 0 24 24" aria-hidden="true"><path fill="currentColor" d="M20.7 14.6A8.5 8.5 0 0 1 9.4 3.3a8.5 8.5 0 1 0 11.3 11.3z"/></svg><svg class="sun" width="18" height="18" viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="4.2" fill="currentColor"/><path d="M12 2v2.5M12 19.5V22M2 12h2.5M19.5 12H22M4.9 4.9l1.8 1.8M17.3 17.3l1.8 1.8M4.9 19.1l1.8-1.8M17.3 6.7l1.8-1.8" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"/></svg></button><a class="gh" href="https://github.com/Maheswar-Sah00/lanes" aria-label="Lanes on GitHub"><svg width="20" height="20" viewBox="0 0 16 16" aria-hidden="true"><path fill="currentColor" d="M8 0C3.58 0 0 3.58 0 8c0 3.54 2.29 6.53 5.47 7.59.4.07.55-.17.55-.38 0-.19-.01-.82-.01-1.49-2.01.37-2.53-.49-2.69-.94-.09-.23-.48-.94-.82-1.13-.28-.15-.68-.52-.01-.53.63-.01 1.08.58 1.23.82.72 1.21 1.87.87 2.33.66.07-.52.28-.87.51-1.07-1.78-.2-3.64-.89-3.64-3.95 0-.87.31-1.59.82-2.15-.08-.2-.36-1.02.08-2.12 0 0 .67-.21 2.2.82.64-.18 1.32-.27 2-.27.68 0 1.36.09 2 .27 1.53-1.04 2.2-.82 2.2-.82.44 1.1.16 1.92.08 2.12.51.56.82 1.27.82 2.15 0 3.07-1.87 3.75-3.65 3.95.29.25.54.73.54 1.48 0 1.07-.01 1.93-.01 2.2 0 .21.15.46.55.38A8.013 8.013 0 0016 8c0-4.42-3.58-8-8-8z"/></svg></a></div>
   </div>
 </nav>
@@ -368,6 +393,22 @@
     </div>
   </section>
 
+
+  <section class="section" id="try">
+    <h2>Break main yourself.</h2>
+    <p>Edit either lane. Your browser parses it with tree-sitter and asks Relate, exactly as Lanes does.</p>
+    <div class="window">
+      <div class="bar"><div class="dots"><i></i><i></i><i></i></div><div class="addr">rules/collisions.cypher · Relate in this page</div><div class="st" id="pgstatus">loading tree-sitter</div></div>
+      <div class="pg">
+        <div class="pane"><div class="ph"><b>lane-a</b>route.rs<button class="act" id="actA">Add fan_layer</button></div><textarea id="codeA" wrap="off" spellcheck="false" aria-label="lane-a: route.rs"></textarea></div>
+        <div class="pane"><div class="ph"><b>lane-b</b>sink.rs<button class="act next" id="actB">Rename RouteSink</button></div><textarea id="codeB" wrap="off" spellcheck="false" aria-label="lane-b: sink.rs"></textarea></div>
+      </div>
+      <div class="pgout" aria-live="polite">
+        <div id="pgverdict"><p class="verdict">Both lanes are clear.</p><p class="note">Rename something in lane-b, then use it in lane-a.</p></div>
+        <div id="pgedges"><p class="lbl">The lane graph in Relate</p></div>
+      </div>
+    </div>
+  </section>
   <section class="section" id="query">
     <h2>Ask the graph.</h2>
     <p>Every PR, definition and collision, in Relate. Write Cypher.</p>
@@ -439,6 +480,7 @@ async function boot() {
     $("#n2").nextElementSibling.textContent = `of PR pairs paused, against ${(100 * s.file_lock / s.pairs).toFixed(1)}% for file locks`;
     $("#n3").textContent = s.prs.toLocaleString();
     renderPicker();
+    startPlayground(RelateDb);
     const pick = new URLSearchParams(location.search).get("pair");
     if (pick) { const [a, b] = pick.split(",").map(Number); show(a, b); } else show(data.breaks[0].a, data.breaks[0].b);
   } catch (e) {
@@ -446,6 +488,181 @@ async function boot() {
     $("#status").textContent = `Relate did not load: ${e.message}`;
   }
 }
+
+
+// ---- playground: the gate, live in the browser ----
+// footprint: a line-for-line port of lanes/footprint.py on web-tree-sitter; the Cypher is
+// rules/resolve.cypher and rules/collisions.cypher, fetched and run unchanged by Relate (WASM).
+const TS = "https://cdn.jsdelivr.net/npm/web-tree-sitter@0.25.3/";
+const RUST_WASM = "https://cdn.jsdelivr.net/npm/tree-sitter-rust@0.24.0/tree-sitter-rust.wasm";
+const DEF_KINDS = { function_item: "fn", function_signature_item: "fn", struct_item: "struct", enum_item: "enum",
+  trait_item: "trait", type_item: "type", const_item: "const", static_item: "static", union_item: "union",
+  macro_definition: "macro", enum_variant: "variant", mod_item: "mod" };
+const REF_NODES = new Set(["identifier", "type_identifier", "field_identifier"]);
+const PATH_NODES = new Set(["scoped_identifier", "scoped_type_identifier"]);
+const BASE = {
+  a: { path: "relate/relate-executor/src/exec/gpm/shortest_route/route.rs", text:
+`use super::sink::RouteSink;
+
+impl<'a> Route<'a> {
+    fn fan(&self, origin: NodeId, way: Way, out: &mut RouteSink<'_>) -> Result<()> {
+        let (search, row) = self.start(origin, way)?;
+        search.dag_layers(origin, row, out)
+    }
+}
+` },
+  b: { path: "relate/relate-executor/src/exec/gpm/shortest_route/sink.rs", text:
+`pub(crate) struct RouteSink<'a> {
+    residual: &'a Residual<'a>,
+    kind: SinkKind<'a>,
+}
+
+impl<'a> RouteSink<'a> {
+    pub(crate) fn offer(&mut self, row: Row) -> Result<bool> {
+        self.kind.push(self.residual, row)
+    }
+}
+` },
+};
+const FAN_LAYER = `
+    fn fan_layer(&self, layer: &[NodeId], out: &mut RouteSink<'_>) -> Result<()> {
+        for n in layer { out.offer(self.row(*n)?)?; }
+        Ok(())
+    }
+`;
+let parser, pg, RESOLVE, COLLIDE;
+const lanes = { a: { changes: new Map(), uses: [] }, b: { changes: new Map(), uses: [] } };
+
+async function ruleText(name) {
+  for (const u of [`../rules/${name}.cypher`, `https://raw.githubusercontent.com/Maheswar-Sah00/lanes/main/rules/${name}.cypher`]) {
+    try { const r = await fetch(u); if (r.ok) return await r.text(); } catch {}
+  }
+  throw new Error(`rules/${name}.cypher not found`);
+}
+const pq = (c, p) => { const r = JSON.parse(pg.execute(c, p ? JSON.stringify(p) : null)); if (r.error) throw new Error(r.error); return r.rows || []; };
+const moduleOf = (path) => { const parts = path.replace(/\.rs$/, "").split("/"); const l = parts[parts.length - 1];
+  return ["mod", "lib", "main"].includes(l) && parts.length > 1 ? parts[parts.length - 2] : l; };
+const same = (x, y) => x && y && x.startIndex === y.startIndex && x.endIndex === y.endIndex;
+function owner(n) {
+  for (let p = n.parent; p; p = p.parent) {
+    if (p.type === "impl_item") { const t = p.childForFieldName("type"); if (t) { const g = t.type === "generic_type" ? t.childForFieldName("type") : t; return (g || t).text.split("::").pop(); } }
+    if (p.type === "enum_item" || p.type === "trait_item") return p.childForFieldName("name").text;
+    if (["function_item", "mod_item", "source_file"].includes(p.type)) return null;
+  }
+  return null;
+}
+function sig(n, src) {
+  const body = n.childForFieldName("body"), keep = body && body.type === "ordered_field_declaration_list";
+  return src.slice(n.startIndex, body && !keep ? body.startIndex : n.endIndex).split(/\s+/).filter(Boolean).join(" ");
+}
+function walk(src, f) { const st = [parser.parse(src).rootNode]; while (st.length) { const n = st.pop(); f(n); st.push(...n.children); } }
+function defsOf(src, mod) {
+  const out = new Map();
+  walk(src, (n) => {
+    const kind = DEF_KINDS[n.type], name = kind && n.childForFieldName("name");
+    if (!name) return;
+    const o = owner(n), key = o ? `${o}::${name.text}` : mod ? `${mod}::${name.text}` : name.text;
+    if (!(kind === "mod" && !n.childForFieldName("body") && out.has(key))) out.set(key, [kind, kind !== "mod" ? sig(n, src) : "mod " + key]);
+  });
+  return out;
+}
+function refsOf(src) {
+  const c = new Map(), inc = (k) => c.set(k, (c.get(k) || 0) + 1);
+  walk(src, (n) => {
+    if (PATH_NODES.has(n.type)) { const p = n.text.replace(/\s+/g, "").split("::"); for (let i = 0; i < p.length - 1; i++) inc(`${p[i]}::${p[i + 1]}`); }
+    if (REF_NODES.has(n.type)) { const p = n.parent; if (!(p && DEF_KINDS[p.type] && same(p.childForFieldName("name"), n))) inc(n.text); }
+  });
+  return c;
+}
+function ratio(x, y) {   // difflib-style similarity, on the longest common subsequence
+  const m = x.length, n = y.length; if (!m && !n) return 1;
+  let prev = new Array(n + 1).fill(0);
+  for (let i = 1; i <= m; i++) { const cur = [0]; for (let j = 1; j <= n; j++) cur[j] = x[i - 1] === y[j - 1] ? prev[j - 1] + 1 : Math.max(prev[j], cur[j - 1]); prev = cur; }
+  return 2 * prev[n] / (m + n);
+}
+const split = (k) => k.includes("::") ? [k.slice(0, k.lastIndexOf("::")), k.split("::").pop()] : ["", k];
+function footprintOf(path, before, after) {
+  const mod = moduleOf(path), b = defsOf(before, mod), a = defsOf(after, mod), r0 = refsOf(before), r1 = refsOf(after);
+  const changes = new Map(), added = [...a.keys()].filter((k) => !b.has(k));
+  for (const k of [...b.keys()].filter((k) => !a.has(k))) {
+    const [kind, sg] = b.get(k), [own, short] = split(k);
+    let best = null, score = 0;
+    for (const m of added) {
+      const [mo, ms] = split(m);
+      if (a.get(m)[0] === kind && (mo === own || ms === short)) {
+        const r = ratio(sg.split(short).join("_"), a.get(m)[1].split(ms).join("_"));
+        if (r > score) { best = m; score = r; }
+      }
+    }
+    changes.set(k, score >= 0.6 ? ["rename", best] : ["delete", null]);
+  }
+  for (const k of b.keys()) if (a.has(k)) { const [k0, s0] = b.get(k), [k1, s1] = a.get(k); if (k0 !== k1 || s0 !== s1) changes.set(k, ["change", null]); }
+  return { changes, adds: [...r1.keys()].filter((n) => r1.get(n) > (r0.get(n) || 0)) };
+}
+
+function record(l) {
+  const lane = `lane-${l}`, base = BASE[l], text = document.getElementById(l === "a" ? "codeA" : "codeB").value;
+  const fp = footprintOf(base.path, base.text, text);
+  const uses = fp.adds.length ? pq(RESOLVE, { refs: fp.adds }).map((r) => r.key) : [];
+  pq("MATCH (:Lane {name:$l})-[r]->(:Def) DELETE r", { l: lane });
+  const rows = [...fp.changes].map(([k, [kind, to]]) => ({ key: k, name: k.split("::").pop(), kind, to }));
+  if (rows.length) pq("MATCH (l:Lane {name:$l}) UNWIND $rows AS r MERGE (d:Def {key:r.key}) ON CREATE SET d.name=r.name, d.unique=true CREATE (l)-[:CHANGES {kind:r.kind, to:r.to, file:$f}]->(d)", { l: lane, rows, f: base.path });
+  if (uses.length) pq("MATCH (l:Lane {name:$l}) UNWIND $keys AS k MATCH (d:Def {key:k}) CREATE (l)-[:USES {file:$f}]->(d)", { l: lane, keys: uses, f: base.path });
+  lanes[l] = { changes: fp.changes, uses };
+}
+const what = (h) => h.change === "rename" ? `renamed it to ${short(h.to)}` : h.change === "delete" ? "deleted it" : "changed its signature";
+function gate() {
+  const hits = [];
+  for (const l of ["a", "b"]) for (const h of pq(COLLIDE, { lane: `lane-${l}`, uses: lanes[l].uses, changes: [...lanes[l].changes.keys()], stale: [] })) hits.push({ lane: `lane-${l}`, ...h });
+  const v = document.getElementById("pgverdict");
+  const h = hits.find((x) => x.kind === "uses-changed") || hits[0];
+  if (!h) {
+    v.innerHTML = `<p class="verdict"><span class="mark ok"></span>Both lanes are clear.</p><p class="note">${lanes.b.changes.size || lanes.a.changes.size ? "One lane changed a definition, and no other lane uses it." : "Rename something in lane-b, then use it in lane-a."}</p>`;
+  } else {
+    const line = h.kind === "uses-changed" ? `${h.lane}'s edit starts using <code>${esc(short(h.key))}</code>, and ${h.other} ${what(h)}.`
+      : h.kind === "changes-used" ? `${h.lane}'s edit changes <code>${esc(short(h.key))}</code>, which ${h.other} just started using.`
+      : `${h.lane} and ${h.other} both change <code>${esc(short(h.key))}</code>.`;
+    v.innerHTML = `<p class="verdict"><span class="mark"></span>Held before the edit.</p><p class="note">${line} Git would merge both cleanly; main would not compile.</p>
+      <div class="decide"><button data-o="wait">Wait until ${h.other} lands</button><button data-o="go">Let it through</button><button class="stop" data-o="no">Refuse</button></div><p id="pgout2"></p>`;
+    v.querySelectorAll(".decide button").forEach((b) => b.addEventListener("click", () => {
+      document.getElementById("pgout2").innerHTML = { wait: `${h.lane} pauses. When ${h.other} lands it is told: <code>${esc(short(h.key))}</code> is now <code>${esc(short(h.to || h.key))}</code>, run <code>git rebase main</code>, redo the edit.`,
+        go: "The edit is written. Both branches will merge cleanly, and main will stop compiling.", no: `${h.lane}'s agent is told why, and what to use instead.` }[b.dataset.o];
+    }));
+  }
+  const edges = pq("MATCH (l:Lane)-[r]->(d:Def) RETURN l.name AS lane, type(r) AS rel, r.kind AS kind, r.to AS to, d.key AS key ORDER BY lane, rel");
+  const hot = new Set(hits.map((x) => x.key));
+  document.getElementById("pgedges").innerHTML = `<p class="lbl">The lane graph in Relate</p>` + (edges.length ? edges.map((e) =>
+    `<div class="e${hot.has(e.key) ? " hot" : ""}">(<b>${esc(e.lane)}</b>)-[:<b class="rel">${e.rel}</b>${e.kind ? ` {${e.kind}${e.to ? " → " + esc(short(e.to)) : ""}}` : ""}]->(<b>${esc(e.key)}</b>)</div>`).join("")
+    : `<div class="e">no edges yet</div>`);
+  document.getElementById("actB").classList.toggle("next", !lanes.b.changes.size);
+  document.getElementById("actA").classList.toggle("next", !!lanes.b.changes.size && !hits.length);
+}
+let pgTimer;
+const update = () => { clearTimeout(pgTimer); pgTimer = setTimeout(() => { try { record("a"); record("b"); gate(); } catch (e) { document.getElementById("pgstatus").textContent = e.message; } }, 180); };
+
+async function startPlayground(RelateDb) {
+  const st = document.getElementById("pgstatus");
+  try {
+    const { Parser, Language } = await import(TS + "tree-sitter.js");
+    await Parser.init({ locateFile: (f) => TS + f });
+    parser = new Parser(); parser.setLanguage(await Language.load(RUST_WASM));
+    [RESOLVE, COLLIDE] = await Promise.all([ruleText("resolve"), ruleText("collisions")]);
+    pg = new RelateDb();
+    pq("CREATE (:Lane {name:'lane-a', status:'active'}), (:Lane {name:'lane-b', status:'active'})");
+    const rows = [], count = {};
+    for (const l of ["a", "b"]) for (const [key, [kind]] of defsOf(BASE[l].text, moduleOf(BASE[l].path))) { const name = key.split("::").pop(); rows.push({ key, name, kind }); count[name] = (count[name] || 0) + 1; }
+    rows.forEach((r) => (r.unique = count[r.name] <= 1 && r.kind !== "mod"));
+    pq("UNWIND $rows AS r CREATE (:Def {key:r.key, name:r.name, kind:r.kind, unique:r.unique})", { rows });
+    const A = document.getElementById("codeA"), B = document.getElementById("codeB");
+    A.value = BASE.a.text; B.value = BASE.b.text;
+    A.addEventListener("input", update); B.addEventListener("input", update);
+    document.getElementById("actB").addEventListener("click", () => { B.value = B.value.replace(/\bRouteSink\b/g, "MatchedSink"); update(); });
+    document.getElementById("actA").addEventListener("click", () => { if (!A.value.includes("fn fan_layer")) A.value = A.value.replace(/\n}\n?$/, FAN_LAYER + "}\n"); update(); });
+    st.innerHTML = `<span class="lamp on"></span>tree-sitter + Relate ready`;
+    update();
+  } catch (e) { st.textContent = `playground did not load: ${e.message}`; }
+}
+window.lanesPlay = () => { document.getElementById("actB").click(); setTimeout(() => document.getElementById("actA").click(), 400); };
 
 function renderPicker() {
   const sel = $("#pairs");

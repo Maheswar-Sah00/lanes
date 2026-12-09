@@ -6,7 +6,7 @@ Lanes gives parallel coding agents one shared Relate graph, and holds the edit t
 
 Open **https://maheswar-sah00.github.io/lanes/web/**
 
-Relate runs in the page (WebAssembly). Pick one of the three real breaks in Relate's own history (#132 × #150, #1095 × #1100, #1030 × #1095). On the left, git merged both PRs cleanly and main stopped compiling. On the right, the gate's Cypher, run by Relate in your browser, holds the pair. "How it works" animates one held edit end to end.
+Relate runs in the page (WebAssembly). Pick one of the three real breaks in Relate's own history (#132 × #150, #1095 × #1100, #1030 × #1095). On the left, git merged both PRs cleanly and main stopped compiling. On the right, the gate's Cypher, run by Relate in your browser, holds the pair. "How it works" animates one held edit end to end. In "Break main yourself", click **Rename RouteSink**, then **Add fan_layer** (or type your own edits): tree-sitter parses each edit in your browser, and Relate runs `rules/resolve.cypher` and `rules/collisions.cypher` unchanged to hold it.
 
 ## 2. Check the evidence with stock Relate (1 minute)
 
