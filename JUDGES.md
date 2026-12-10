@@ -10,7 +10,7 @@ Relate runs in the page (WebAssembly). Pick one of the three real breaks in Rela
 
 ## 2. Check the evidence with stock Relate (1 minute)
 
-`lanes.rl` is a single-file Relate store, committed. With only the `relate` CLI:
+`lanes.rl` is a single-file Relate store, committed. With only the `relate` CLI (no CLI yet? `python lanes/cli.py get-relate` puts it in `bin/`, then use `bin/relate`):
 
 ```bash
 relate -d lanes.rl "MATCH (a:PR)-[:IN]->(x:Break)<-[:IN]-(b:PR), (x)-[:FIXED_BY]->(f:PR) WHERE a.number < b.number RETURN a.number, b.number, x.key, f.number"

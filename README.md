@@ -2,57 +2,74 @@
 
 # Lanes
 
-**Clean merge. Unbroken main.**
-
-Parallel coding agents share one Relate graph. Lanes holds the edit that would break another agent's branch, before it is written.
+**Your AI agents each pass. Together they break the build. Lanes stops that before the code is written.**
 
 [![verify](https://github.com/Maheswar-Sah00/lanes/actions/workflows/verify.yml/badge.svg)](https://github.com/Maheswar-Sah00/lanes/actions/workflows/verify.yml) [![open PRs](https://github.com/Maheswar-Sah00/lanes/actions/workflows/open-prs.yml/badge.svg)](https://github.com/Maheswar-Sah00/lanes/actions/workflows/open-prs.yml) ![Relate 1.6.0](https://img.shields.io/badge/Relate-1.6.0-000?labelColor=c9f04d) ![Claude Code plugin](https://img.shields.io/badge/Claude_Code-plugin-000) ![License](https://img.shields.io/badge/license-Apache--2.0-000)
 
-**[Try it in your browser](https://maheswar-sah00.github.io/lanes/web/)** · [Judges: start here](JUDGES.md) · [Architecture](#architecture) · [Evidence](evidence)
+**[Try it in your browser](https://maheswar-sah00.github.io/lanes/web/)** · [Judges: start here](JUDGES.md) · [How it works](#architecture) · [Evidence](evidence)
 
 </div>
 
-![The real Lanes dashboard during the demo: lane-a is held because its edit uses RouteSink, which lane-b renamed to MatchedSink. A person picks Wait, Let it through or Refuse.](docs/img/dashboard-held.png)
+![The real Lanes dashboard: agent A's edit is paused because it uses RouteSink, which agent B has just renamed to MatchedSink. A person picks Wait, Let it through or Refuse.](docs/img/dashboard-held.png)
 
-<sub>The dashboard during a real run of `lanes demo`: the two real commits of Relate PRs #150 and #132, written by two lanes. lane-a's edit to `route.rs` is held before it is written.</sub>
+<sub>The real dashboard, during a run on two real pull requests from Relate's own history. Agent A's edit is paused before it's written.</sub>
 
-## At a glance
+## What is this?
 
-All numbers are real, recomputed by CI on every push, and stored in Relate files you can query without Lanes.
+A lot of developers now run several AI coding agents at the same time, each in its own copy of the project. That's what OpenAI and Anthropic recommend, and it works well: the agents never overwrite each other's files.
+
+What it doesn't catch is this. Agent B renames something, say `RouteSink` becomes `MatchedSink`. Meanwhile agent A, working in its own copy, writes new code that still uses `RouteSink`. Both agents' tests pass. The edits are on different lines, so git merges both without complaint. Then the project stops building, and someone has to drop what they're doing and fix it.
+
+Lanes keeps one shared [Relate](https://github.com/relatedb/relate) graph of what every agent is doing: what each one renamed, deleted or changed, and what each one has started using. Before an agent writes an edit, Lanes asks the graph one question: *did another agent just change something this edit uses?* If the answer is yes, the edit is paused before it's written. You see why, and you choose to wait for the other agent, let it through, or refuse it.
+
+## Why we picked this problem
+
+It isn't hypothetical. On 10 November, two pull requests to Relate itself merged seven minutes apart. [#150](https://github.com/relatedb/relate/pull/150) renamed `RouteSink` to `MatchedSink`, and [#132](https://github.com/relatedb/relate/pull/132) added code that still used `RouteSink`. Git saw no conflict, main stopped compiling, and it took a third pull request, [#155](https://github.com/relatedb/relate/pull/155), to fix it. The same thing happened twice more on 2 December.
+
+The people who build these tools describe the same gap. Mergify: "Git sees no merge conflict and CI was happy on each PR individually, but main is broken anyway." Martin Fowler: "If my colleague changes the name of a function and I call that function in my newly added code, the version-control system can't help us." And Neo4j's own brief for this hackathon suggests representing work "in a shared graph so agents can divide work and respond to updates". Lanes is that shared graph, used at the one moment it can still prevent the damage: before the edit.
+
+## Why it only works on Relate
+
+- **One graph every agent can ask, fast.** A single `relate serve` process gives the agents' hooks HTTP, gives the agents themselves MCP, and gives Neo4j tools Bolt. There's no database server to install, and a live check of an edit takes about 15 to 60 ms on Linux and up to about 0.4 s on Windows in our CI runs.
+- **Real transactions, so two agents can't both win.** When two agents claim the same thing at once, Relate commits one and refuses the other. We raced 8 agents 100 times: **0 double claims** with a Relate transaction, against **100 of 100** when the same claim is checked first and written after, without a transaction.
+- **The rule is a graph question.** "Agent A uses something agent B changed" is one path in the graph, and two agents waiting on each other is a cycle. The whole rule is a short Cypher file, [`rules/collisions.cypher`](rules/collisions.cypher).
+- **Proof anyone can open.** We replayed 980 real pull requests from Relate's history into one file, [`lanes.rl`](lanes.rl). You can check the three breaks, the 128 held pairs and the 10,971 pairs with the plain `relate` tool, without running any of our code. The same graph runs in your browser through Relate's WebAssembly build.
+
+More detail: [How it uses Relate](#how-it-uses-relate) and [Why this only works on Relate](#why-this-only-works-on-relate).
+
+## The numbers
+
+Every number here is real, recomputed by CI on every push, and stored in Relate files you can query yourself.
 
 | | |
 |---|---|
-| **Real breaks on Relate's main, caught before the edit** | **3 of 3** (#132 × #150, #1095 × #1100, #1030 × #1095) |
-| PR pairs Lanes interrupts, replaying 980 merged PRs | **1.2%**, against 10.1% for file locking |
-| Relate's open PRs today: pairs held → proven by `cargo check` | 11 held → **2 fail to compile together and pass apart**, 5 stop at a git conflict, 0 false holds proven |
-| Double claims when 8 lanes race for one definition, 100 races | **0 of 100** with a Relate transaction, 100 of 100 with check-then-write |
-| Two real Claude Code agents, end to end | lane-a held before its first edit, waits, rebases, rewrites against `MatchedSink`; 157 s |
-| Hook start / gate check on Relate's real files | about 0.3 s / 80 to 850 ms |
-| Definitions indexed at the demo's base commit | 31,273 |
-| Tests | 28 unit + 4 live (pytest), CI on Linux, macOS and Windows |
+| **Real breaks in Relate's history that Lanes catches before the edit** | **3 of 3** (#132 × #150, #1095 × #1100, #1030 × #1095) |
+| How often it interrupts, across 980 merged pull requests | **1.2%** of pairs, against 10.1% if you lock whole files |
+| Relate's open pull requests on 9 Dec | 11 pairs flagged; the compiler proved **2 break together and pass apart**, and none were proven false alarms. One was fixed by hand by its author the same day, on exactly the line we flagged |
+| Two agents racing for the same claim, 100 times | **0** double claims with Relate, 100 without |
+| Two real Claude Code agents, start to finish | agent A paused before its first edit, waited, caught up, and rewrote its code for `MatchedSink` in 157 seconds (the rewrite still needed a one-line lifetime fix to compile; see [Checks](#checks)) |
+| Tests | 28 unit tests and 4 live tests, run on Linux, macOS and Windows |
 
-## Relate is the engine
+## Judges: start here
 
-Lanes is a thin layer over Relate: the gate, the race-settling and the evidence all run inside Relate. Details: [Why this only works on Relate](#why-this-only-works-on-relate).
+[JUDGES.md](JUDGES.md) has the same steps on one page.
 
-| Relate feature | What Lanes does with it |
-|---|---|
-| `relate serve`: HTTP, MCP and Bolt in one process | every agent's hook asks the shared graph before each edit, in about 80 to 850 ms |
-| Cypher | the gate itself is three Cypher files in [`rules/`](rules); a deadlock is a variable-length `WAITS_FOR` path |
-| Transactions and a uniqueness constraint | settle races between lanes: **0 of 100** double claims, against 100 of 100 without them |
-| MCP (`read_cypher`, `get_schema`) | agents ask "who changed what I am about to use?" before they start |
-| Directory store and single-file `.rl` | the live lane graph, and the committed 980-PR replay anyone can open with the stock `relate` CLI |
-| WebAssembly build | [the browser playground](https://maheswar-sah00.github.io/lanes/web/) runs the same `rules/*.cypher` on Relate in your page |
-| Extensions | `relate run lanes` runs the gate with no Lanes code installed |
-| `relate push` | hands the lane graph to Neo4j or Aura for a team-wide view (`--dry-run` shows the statements) |
+1. **Nothing to install, 30 seconds.** Open [the site](https://maheswar-sah00.github.io/lanes/web/). Relate runs inside the page. Watch the 20-second story, then go to **Break main yourself**, rename something in one lane, use it in the other, and see the edit get paused.
+2. **Check our evidence with plain Relate.** Get the Relate binary with `python lanes/cli.py get-relate` (it lands in `bin/`), then this query lists the three real breaks and the pull requests that fixed them:
+   `bin/relate -d lanes.rl "MATCH (a:PR)-[:IN]->(x:Break)<-[:IN]-(b:PR), (x)-[:FIXED_BY]->(f:PR) WHERE a.number < b.number RETURN a.number, b.number, x.key, f.number"`
+3. **Watch the real incident without Lanes and then with it, in about 2 minutes.** Run `pip install -r requirements.txt`, then `python lanes/cli.py demo --auto`. It needs Python 3.11+ and git. It downloads the Relate binary itself, checks its SHA-256, and needs no API key. Leave out `--auto` to make the call yourself on the dashboard at http://127.0.0.1:7493.
+4. **See every number recomputed on a clean machine** in the [verify workflow](https://github.com/Maheswar-Sah00/lanes/actions/workflows/verify.yml), including a real `cargo check` showing the clean git merge of #150 and #132 fails to compile.
+5. **Relate's open pull requests, compiled:** [evidence/open-prs-verified-2026-12-09](evidence/open-prs-verified-2026-12-09).
 
-## Judges: start here ([JUDGES.md](JUDGES.md) has the three steps on one page)
+## AI tools we used
 
-1. **No install, 30 seconds:** [the replay in your browser](https://maheswar-sah00.github.io/lanes/web/). Relate runs in the page (WebAssembly) and runs the gate's Cypher on the three real breaks in Relate's own history. In **Break main yourself**, edit two lanes and get held live: tree-sitter parses your edit in the browser and Relate runs `rules/collisions.cypher` unchanged.
-2. **The evidence, stock Relate only:** `relate -d lanes.rl "MATCH (a:PR)-[:IN]->(x:Break)<-[:IN]-(b:PR), (x)-[:FIXED_BY]->(f:PR) WHERE a.number < b.number RETURN a.number, b.number, x.key, f.number"`
-3. **The incident, without and with Lanes, 2 minutes:** `python lanes/cli.py demo --auto` (needs Python 3.11+ and git; it fetches the Relate binary itself and checks its SHA-256).
-4. **Every number re-derived on a clean machine:** the [verify workflow](https://github.com/Maheswar-Sah00/lanes/actions/workflows/verify.yml) recomputes the replay, runs a real `cargo check`: each PR compiles alone, and git's clean merge of #150 and #132 fails on `RouteSink`. With Lanes the held agent rebased onto #150 *before* merging, so the slip in its rewrite (`MatchedSink<'_>`, which takes two lifetimes) fails on its own branch instead of on main, and the compiler's one-line fix, the same line #155 changed, makes it compile. It also runs the live checks on Relate 1.6.0's binaries for Linux, macOS and Windows.
-5. **Relate's open pull requests today, compiled:** [evidence/open-prs-verified-2026-12-09](evidence/open-prs-verified-2026-12-09).
+- **To build Lanes:** Claude Code (Anthropic) helped write code, tests and docs. We designed, reviewed and ran everything ourselves.
+- **Inside Lanes:** nothing calls a model. The check before each edit is plain Cypher run by Relate, so the decision is made by code, never by a prompt. The demos and the replay need no API key.
+- **With real agents:** Lanes sits in front of Claude Code agents through hooks, and in front of any other agent or person through a git pre-commit hook. Those agents use your own account; Lanes never needs your key.
+
+---
+
+*Everything below is the technical detail: architecture, graph model, setup and limits.*
 
 **Contents:** [Use case](#use-case) · [Screenshots](#screenshots) · [Results](#results) · [Architecture](#architecture) · [How it uses Relate](#how-it-uses-relate) · [Setup and run](#setup-and-run) · [How it decides](#how-it-decides) · [Repository layout](#repository-layout) · [Checks](#checks) · [Limits](#limits)
 
@@ -98,7 +115,7 @@ Every screenshot is the real app: the dashboard during one run of `lanes demo` o
 
 | | Real breaks on main caught before the edit | Pairs interrupted |
 |---|---|---|
-| File locking (one lane per file) | not designed to catch them | 1,104 (10.1%) |
+| File locking (one lane per file) | 3 of 3 here, because each pair also shared a file. It can't see a break across two different files | 1,104 (10.1%) |
 | **Lanes** | **3 of 3** | **128 (1.2%)** |
 
 Lanes catches every real break and interrupts about 8 times less often than locking files.
@@ -164,7 +181,7 @@ flowchart TB
 
   subgraph EV["Evidence, committed"]
     LRL[("lanes.rl<br/>980 PRs, 3 breaks<br/>single-file store")]
-    PRL[("prs.rl<br/>open PRs, COLLIDES")]
+    PRL[("prs.rl, rebuilt by CI<br/>open PRs, COLLIDES<br/>(result.json committed)")]
   end
 
   subgraph WEB["Browser, GitHub Pages"]
@@ -301,7 +318,7 @@ flowchart LR
 
   | Claim method | Races where two lanes both thought they won |
   |---|---|
-  | Check, then write (a JSON file, a lock folder, a plain key-value store) | 100 of 100 |
+  | Check, then write, with no transaction (read the claim, sleep 2 ms, write it) | 100 of 100 |
   | Relate transaction with a uniqueness constraint | **0 of 100** |
 
   Same result with no pause between the check and the write, and with a 2 ms pause.
@@ -381,7 +398,7 @@ Or install the hooks and the skill once, as a Claude Code plugin, instead of per
 2. **PostToolUse** (edits and shell commands): the lane's whole footprint against where it branched off main is recomputed and replaced in one transaction, so a rename that moves a type to another file reads as a rename.
 3. **A lane lands:** its claims are released and waiting lanes are told to rebase. Its changes keep blocking any lane whose branch does not contain the landing commit yet.
 
-The hook itself is a small stdlib script that forwards to the daemon, so it starts in about 0.3 s; checks take 80 to 850 ms on Relate's real files.
+The hook itself is a small stdlib script that forwards to the daemon over a socket, so there is no Python HTTP stack to load per edit. In CI, live checks take about 15 to 60 ms on Linux and 70 to 420 ms on Windows.
 
 ## Repository layout
 
@@ -416,7 +433,7 @@ docs/img/              the screenshots in this README, from the real app
 
 ## Related work
 
-[Lanekeeper](https://dev.to/lanekeeper/run-multiple-ai-coding-agents-without-breaking-your-code-1ilo) also stops parallel agents from using a symbol another agent renamed, through a Claude Code hook, with a fixed set of rules per lane. Lanes differs in three ways: every lane's footprint lives in one shared graph, so a conflict is a Cypher path you can query, and a deadlock is a cycle; races between lanes are settled by Relate's transactions (check 2); and it is measured on a real project's history, against file locking, with the three real breaks as ground truth. [Midair](https://github.com/tharunkumar3691-source/midair), another entry here, models the same collision as a graph path for Python and asks the agent to call a check before it edits; Lanes enforces it with a hook the agent cannot skip, settles claims with Relate transactions, and replays a real project's history against a baseline. Tools that run agents in parallel worktrees (Conductor, Emdash, Superset) give each agent its own branch, but none of them checks one branch against another; Lanes adds that check to any of them through the worktree's hooks.
+[Lanekeeper](https://dev.to/lanekeeper/run-multiple-ai-coding-agents-without-breaking-your-code-1ilo) also stops parallel agents from using a symbol another agent renamed, through a Claude Code hook, with a fixed set of rules per lane. Lanes differs in three ways: every lane's footprint lives in one shared graph, so a conflict is a Cypher path you can query, and a deadlock is a cycle; races between lanes are settled by Relate's transactions (check 2); and it is measured on a real project's history, against file locking, with the three real breaks as ground truth. [Midair](https://github.com/tharunkumar3691-source/midair), another entry here, models the same collision as a graph path for Python and asks the agent to call a check before it edits; Lanes enforces it with a hook on every Edit and Write call (plus a pre-commit hook as a backstop), settles claims with Relate transactions, and replays a real project's history against a baseline. Tools that run agents in parallel worktrees (Conductor, Emdash, Superset) give each agent its own branch, but none of them checks one branch against another; Lanes adds that check to any of them through the worktree's hooks.
 
 ## Limits
 

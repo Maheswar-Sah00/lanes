@@ -3,8 +3,8 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<title>Lanes: Relate's history, replayed in your browser</title>
-<meta name="description" content="Three clean git merges broke Relate's main branch. Relate, running in this page, shows Lanes would have held each one before the edit.">
+<title>Lanes: stop parallel AI agents from breaking your build</title>
+<meta name="description" content="Run several AI coding agents at once and two clean merges can still break your build. Lanes keeps every agent in one Relate graph and pauses the edit that would break another agent's work, before it is written.">
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link href="https://fonts.googleapis.com/css2?family=Newsreader:opsz,wght@6..72,400;6..72,500&family=Geist:wght@400;500;600&family=Geist+Mono:wght@400;500&display=swap" rel="stylesheet">
@@ -259,23 +259,213 @@
   @media (prefers-reduced-motion: reduce) { .lamp.on { animation: none; } html { scroll-behavior: auto; } }
   code, .mono, pre, textarea, svg text { font-variant-ligatures: none; }
 </style>
+<style>
+  /* ---------- plain-English story layer ---------- */
+  .hero .kicker { display: inline-flex; gap: 8px; align-items: center; font: 500 13.5px var(--sans); color: var(--mute); margin: 0 0 22px; }
+  .hero .kicker b { color: var(--ink); font-weight: 600; }
+  .hero h1.plain { max-width: 15ch; font-size: clamp(46px, 6.4vw, 84px); }
+  .hero h1.plain em { font-style: italic; color: var(--signal); }
+  .hero p.lede { font-size: 21px; max-width: 46ch; color: var(--text); }
+  .hero p.lede span { color: var(--mute); }
+  .ctas { display: flex; gap: 12px; justify-content: center; flex-wrap: wrap; margin: 0 0 26px; position: relative; }
+  .btn.lime { background: var(--lime); color: #000; box-shadow: 0 0 0 4px #c9f04d33; }
+  .btn.lime:hover { background: #dcff6e; }
+  .btn.ghost { background: var(--card); color: var(--ink); border: 1px solid var(--line-2); }
+  .btn.ghost:hover { border-color: var(--ink); }
+
+  .section .lead2 { color: var(--mute); font-size: 18px; margin: 0 0 34px; max-width: 64ch; }
+  .label { font: 500 12.5px var(--code); letter-spacing: .08em; text-transform: uppercase; color: var(--mute); margin: 0 0 14px; }
+
+  /* story player */
+  .story .bar .seg { display: inline-flex; background: #1c1c1c; border-radius: 999px; padding: 3px; margin-left: auto; }
+  .story .bar .seg button { border: 0; background: transparent; color: #aaa; font: 500 13px var(--sans); height: 30px; padding: 0 14px; border-radius: 999px; cursor: pointer; }
+  .story .bar .seg button[aria-pressed="true"] { background: #fff; color: #000; }
+  .story .bar .seg button.w[aria-pressed="true"] { background: var(--lime); }
+  .story .bar .replay { border: 1px solid #333; background: #161616; color: #eee; height: 30px; padding: 0 12px; border-radius: 999px; font: 500 13px var(--sans); cursor: pointer; }
+  .sb { display: grid; grid-template-columns: 1fr 1fr; gap: 0; min-height: 360px; }
+  .ag { padding: 24px 26px; }
+  .ag + .ag { border-left: 1px solid var(--line); }
+  .ag-h { display: flex; align-items: center; gap: 12px; margin-bottom: 16px; }
+  .av { width: 40px; height: 40px; border-radius: 12px; display: grid; place-items: center; font: 600 16px var(--sans); color: #000; flex: none; }
+  .av.a { background: #9fd3ff; } .av.b { background: #ffc98a; }
+  .ag-h b { display: block; font: 500 17px var(--sans); color: var(--ink); }
+  .ag-h small { color: var(--mute); font-size: 13.5px; }
+  .feed { display: flex; flex-direction: column; gap: 10px; }
+  .ev { border: 1px solid var(--line-2); border-radius: 12px; padding: 12px 14px; background: var(--card); font-size: 15px; color: var(--text);
+    opacity: 0; transform: translateY(8px); transition: opacity .45s ease, transform .45s cubic-bezier(.2,.7,.2,1), border-color .3s, background .3s; }
+  .ev.in { opacity: 1; transform: none; }
+  .ev code { background: var(--soft); padding: 1px 6px; border-radius: 5px; color: var(--ink); }
+  .ev .tick { color: #3a9a2a; font-weight: 600; margin-right: 6px; }
+  .ev.held { border-color: var(--signal); background: color-mix(in srgb, var(--signal) 7%, var(--card)); }
+  .ev.held strong { color: var(--signal); }
+  .ev.ok { border-color: #6fb84a; background: color-mix(in srgb, var(--lime) 14%, var(--card)); }
+  .ev .why { display: block; margin-top: 6px; color: var(--mute); font-size: 14px; }
+  .ev .ch { display: flex; gap: 6px; margin-top: 10px; flex-wrap: wrap; }
+  .ev .ch span { font: 500 13px var(--sans); padding: 5px 11px; border-radius: 8px; border: 1px solid var(--line-2); color: var(--mute); transition: all .3s; }
+  .ev .ch span.pick { background: var(--ink); color: var(--bg); border-color: var(--ink); box-shadow: 0 0 0 4px #c9f04d55; }
+  .mergebar { border-top: 1px solid var(--line); padding: 20px 26px; display: flex; align-items: center; gap: 16px; min-height: 92px; }
+  .mergebar .icon { width: 44px; height: 44px; border-radius: 50%; display: grid; place-items: center; font: 600 20px var(--sans); background: var(--soft); color: var(--faint); flex: none; transition: background .3s, color .3s; }
+  .mergebar.bad .icon { background: var(--signal); color: #fff; }
+  .mergebar.good .icon { background: var(--lime); color: #000; }
+  .mergebar b { display: block; font: 400 26px/1.15 var(--serif); letter-spacing: -.02em; color: var(--ink); }
+  .mergebar span { color: var(--mute); font-size: 14.5px; }
+  .mergebar.bad { background: color-mix(in srgb, var(--signal) 6%, transparent); }
+  .cap { border-top: 1px solid var(--line); padding: 16px 26px; font: 400 20px/1.35 var(--serif); color: var(--ink); min-height: 64px; }
+  .cap small { display: block; font: 500 12px var(--code); color: var(--mute); margin-bottom: 4px; letter-spacing: .06em; text-transform: uppercase; }
+
+  /* why this problem */
+  .quotes { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 16px; }
+  .qc { background: var(--card); border: 1px solid var(--line-2); border-radius: 14px; padding: 22px 24px; display: flex; flex-direction: column; gap: 12px; text-decoration: none; transition: border-color .2s, transform .2s; }
+  .qc:hover { border-color: var(--ink); transform: translateY(-2px); }
+  .qc .src { display: flex; gap: 10px; align-items: center; font: 500 13.5px var(--sans); color: var(--mute); }
+  .qc .src b { color: var(--ink); font-weight: 600; }
+  .qc blockquote { margin: 0; font: 400 19px/1.5 var(--serif); color: var(--text); }
+  .qc mark { background: linear-gradient(transparent 8%, #ffe94d 8%, #ffe94d 92%, transparent 92%); color: #000; padding: 0 2px; background-size: 0% 100%; background-repeat: no-repeat; transition: background-size 1.1s cubic-bezier(.2,.7,.2,1); }
+  .qc.seen mark { background-size: 100% 100%; }
+  .qc .so { font-size: 14px; color: var(--mute); border-top: 1px dashed var(--line-2); padding-top: 10px; }
+  .qc .so b { color: var(--ink); font-weight: 500; }
+  .incident { margin-top: 16px; display: grid; grid-template-columns: 1.2fr 1fr; gap: 16px; }
+  .incident .qc { background: color-mix(in srgb, var(--signal) 5%, var(--card)); }
+  .incident h3 { margin: 0; font: 400 28px/1.15 var(--serif); letter-spacing: -.02em; color: var(--ink); }
+  .tl { list-style: none; margin: 0; padding: 0; font-size: 15px; }
+  .tl li { display: flex; gap: 12px; padding: 8px 0; border-top: 1px solid var(--line); }
+  .tl li b { font: 500 13.5px var(--code); color: var(--ink); min-width: 74px; }
+
+  /* why relate */
+  .whys { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 16px; }
+  .wy { background: var(--card); border: 1px solid var(--line-2); border-radius: 14px; padding: 24px 26px; }
+  .wy .n { font: 500 12.5px var(--code); color: var(--mute); }
+  .wy h3 { font: 400 26px/1.15 var(--serif); letter-spacing: -.02em; color: var(--ink); margin: 6px 0 10px; }
+  .wy p { margin: 0 0 14px; color: var(--text); font-size: 15.5px; }
+  .wy .proof { display: flex; align-items: baseline; gap: 12px; padding-top: 14px; border-top: 1px solid var(--line); }
+  .wy .proof b { white-space: nowrap; flex: none; font: 400 40px/1 var(--serif); letter-spacing: -.03em; color: var(--ink); }
+  .wy .proof b.hl { background: #ffe94d; color: #000; padding: 0 6px; border-radius: 4px; }
+  .wy .proof span { color: var(--mute); font-size: 14px; }
+  .wy .feat { display: inline-block; font: 500 12.5px var(--code); background: var(--soft); color: var(--ink); padding: 3px 8px; border-radius: 6px; margin: 0 6px 6px 0; }
+  .cmp { margin-top: 28px; }
+  .cmp table { font-size: 15px; }
+  .cmp th { font-size: 13.5px; }
+  .cmp td:first-child { font-weight: 500; color: var(--ink); }
+  .cmp tr.us td { background: color-mix(in srgb, var(--lime) 16%, transparent); }
+  .cmp tr.us td:first-child { box-shadow: inset 3px 0 0 var(--lime); padding-left: 12px; }
+  .no { color: var(--signal); } .yes { color: #3a9a2a; font-weight: 600; }
+  :root[data-theme="dark"] .yes, :root[data-theme="dark"] .ev .tick { color: var(--lime); }
+  .sec-intro { max-width: 760px; }
+  .divider { height: 1px; background: var(--line); margin: 90px 0 0; }
+
+  @media (max-width: 900px) {
+    .sb, .quotes, .incident, .whys { grid-template-columns: minmax(0, 1fr); }
+    .ag + .ag { border-left: 0; border-top: 1px solid var(--line); }
+    .story .bar .seg button { padding: 0 10px; }
+  }
+  @media (prefers-reduced-motion: reduce) { .ev { transition: none; } .qc mark { transition: none; background-size: 100% 100%; } }
+</style>
 </head>
 <body>
 <nav>
   <div class="wrap">
     <a class="brand" href="./" aria-label="Lanes home">
       <svg width="22" height="22" viewBox="0 0 22 22" aria-hidden="true"><path d="M3 6h16M3 16h16" stroke="var(--ink)" stroke-width="2.4" stroke-linecap="round"/><circle cx="11" cy="11" r="3.6" fill="var(--lime)" stroke="var(--ink)" stroke-width="1.6"/></svg>Lanes</a>
-    <div class="links"><a href="#replay">Replay</a><a href="#how">How it works</a><a href="#try">Try it</a><a href="#query">Query</a><a href="https://github.com/Maheswar-Sah00/lanes#judges-start-here">Docs</a></div>
+    <div class="links"><a href="#story">The problem</a><a href="#why">Why it matters</a><a href="#relate">Why Relate</a><a href="#try">Try it</a><a href="https://github.com/Maheswar-Sah00/lanes#judges-start-here">Docs</a></div>
     <div class="nav-r"><a class="host" href="https://github.com/relatedb/relate" target="_blank" rel="noopener"><i>Hackathon</i><b>Relate</b> by Neo4j</a><button class="theme" id="theme" aria-label="Switch between light and dark"><svg class="moon" width="18" height="18" viewBox="0 0 24 24" aria-hidden="true"><path fill="currentColor" d="M20.7 14.6A8.5 8.5 0 0 1 9.4 3.3a8.5 8.5 0 1 0 11.3 11.3z"/></svg><svg class="sun" width="18" height="18" viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="4.2" fill="currentColor"/><path d="M12 2v2.5M12 19.5V22M2 12h2.5M19.5 12H22M4.9 4.9l1.8 1.8M17.3 17.3l1.8 1.8M4.9 19.1l1.8-1.8M17.3 6.7l1.8-1.8" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"/></svg></button><a class="gh" href="https://github.com/Maheswar-Sah00/lanes" aria-label="Lanes on GitHub"><svg width="20" height="20" viewBox="0 0 16 16" aria-hidden="true"><path fill="currentColor" d="M8 0C3.58 0 0 3.58 0 8c0 3.54 2.29 6.53 5.47 7.59.4.07.55-.17.55-.38 0-.19-.01-.82-.01-1.49-2.01.37-2.53-.49-2.69-.94-.09-.23-.48-.94-.82-1.13-.28-.15-.68-.52-.01-.53.63-.01 1.08.58 1.23.82.72 1.21 1.87.87 2.33.66.07-.52.28-.87.51-1.07-1.78-.2-3.64-.89-3.64-3.95 0-.87.31-1.59.82-2.15-.08-.2-.36-1.02.08-2.12 0 0 .67-.21 2.2.82.64-.18 1.32-.27 2-.27.68 0 1.36.09 2 .27 1.53-1.04 2.2-.82 2.2-.82.44 1.1.16 1.92.08 2.12.51.56.82 1.27.82 2.15 0 3.07-1.87 3.75-3.65 3.95.29.25.54.73.54 1.48 0 1.07-.01 1.93-.01 2.2 0 .21.15.46.55.38A8.013 8.013 0 0016 8c0-4.42-3.58-8-8-8z"/></svg></a></div>
   </div>
 </nav>
 
 <main class="wrap">
   <header class="hero">
-    <h1>Clean merge. Broken main.</h1>
-    <p>Lanes stops a coding agent's edit that would break another branch, before the edit is written.</p>
-    <span class="chip"><span class="lamp" id="lamp"></span><span id="status">Starting Relate in your browser</span></span>
+    <p class="kicker"><span class="lamp" id="lamp"></span><span id="status">Starting Relate in your browser</span></p>
+    <h1 class="plain">Your AI agents each pass. <em>Together</em> they break the build.</h1>
+    <p class="lede">Lanes watches every coding agent through one shared <b>Relate</b> graph, and pauses the edit that would break another agent's work <span>before it is written.</span></p>
+    <div class="ctas"><a class="btn lime" href="#story">See it happen in 20 seconds</a><a class="btn ghost" href="#try">Try it yourself</a></div>
   </header>
+
+  <section class="section" id="story" style="padding-top:40px">
+    <p class="label">The problem</p>
+    <h2>Two agents. Both pass. Main breaks.</h2>
+    <p class="lead2">Teams now run several AI coding agents at once, each in its own copy of the code. Each copy is fine on its own. The trouble starts when one agent renames something that another agent is still using. Git sees no conflict, so it merges both, and the app stops building. Press play and watch it happen, then switch Lanes on.</p>
+    <div class="window story" aria-label="A short animated story">
+      <div class="bar"><div class="dots"><i></i><i></i><i></i></div>
+        <div class="seg" role="group" aria-label="Choose ending"><button id="sNo" aria-pressed="true">Without Lanes</button><button id="sYes" class="w" aria-pressed="false">With Lanes</button></div>
+        <button class="replay" id="sReplay">Replay</button>
+      </div>
+      <div class="sb">
+        <div class="ag"><div class="ag-h"><span class="av a">A</span><span><b>Agent A</b><small>task: add a faster search route</small></span></div><div class="feed" id="fA"></div></div>
+        <div class="ag"><div class="ag-h"><span class="av b">B</span><span><b>Agent B</b><small>task: tidy up confusing names</small></span></div><div class="feed" id="fB"></div></div>
+      </div>
+      <div class="mergebar" id="sMerge"><span class="icon" id="sIcon">·</span><span><b id="sMt">Waiting for both agents to finish</b><span id="sMs">Then their work is merged into main, the shared copy everyone builds from.</span></span></div>
+      <div class="cap" aria-live="polite"><small id="sStep">Step 1 of 5</small><span id="sCap">Two agents start work on the same project, each on its own copy.</span></div>
+    </div>
+  </section>
+
+  <section class="section" id="why">
+    <p class="label">Why we picked this problem</p>
+    <h2>Everyone runs agents side by side now. Nobody checks them against each other.</h2>
+    <p class="lead2">The usual advice is to give each agent its own copy of the code, so they never overwrite each other's files. That really does stop overwrites. It does nothing when one agent renames something the other one uses, because the two edits sit on different lines. Here's what the people who build these tools say, word for word.</p>
+    <div class="quotes" id="quotes">
+      <a class="qc" href="https://openai.com/index/introducing-the-codex-app/" target="_blank" rel="noopener"><span class="src"><b>OpenAI</b> · Introducing the Codex app · 2 Feb 2026</span>
+        <blockquote>“It also includes built-in support for worktrees, so <mark>multiple agents can work on the same repo without conflicts.</mark>”</blockquote>
+        <span class="so"><b>So:</b> running many agents in one repo is now a headline feature.</span></a>
+      <a class="qc" href="https://code.claude.com/docs/en/worktrees" target="_blank" rel="noopener"><span class="src"><b>Anthropic</b> · Claude Code docs</span>
+        <blockquote>“<mark>Isolate parallel Claude Code sessions in separate git worktrees</mark> so changes don’t collide.”</blockquote>
+        <span class="so"><b>So:</b> the official fix is separate copies, and separate copies can't see each other.</span></a>
+      <a class="qc" href="https://mergify.com/learn/merge-queue" target="_blank" rel="noopener"><span class="src"><b>Mergify</b> · What Is a Merge Queue? · 19 May 2026</span>
+        <blockquote>“<mark>Git sees no merge conflict and CI was happy on each PR individually, but main is broken anyway.</mark>”</blockquote>
+        <span class="so"><b>So:</b> today's tools catch it after the merge, when the work is already done.</span></a>
+      <a class="qc" href="https://martinfowler.com/articles/continuousIntegration.html" target="_blank" rel="noopener"><span class="src"><b>Martin Fowler</b> · Continuous Integration · 18 Jan 2024</span>
+        <blockquote>“If my colleague changes the name of a function and I call that function in my newly added code, <mark>the version-control system can't help us.</mark>”</blockquote>
+        <span class="so"><b>So:</b> git can't see it. You need something that knows what each change uses.</span></a>
+    </div>
+    <div class="incident">
+      <div class="qc"><span class="src"><b>It happened to Relate itself</b> · relatedb/relate · 10 Nov 2026</span>
+        <h3>Two pull requests, merged seven minutes apart. Main stopped compiling.</h3>
+        <ul class="tl"><li><b>#150</b><span>renames <code>RouteSink</code> to <code>MatchedSink</code></span></li><li><b>#132</b><span>adds new code that still uses <code>RouteSink</code></span></li><li><b>git</b><span>no conflict, merges both</span></li><li><b>#155</b><span>a third pull request, just to fix main</span></li></ul></div>
+      <div class="qc"><span class="src"><b>And it was the brief</b> · Neo4j · 11 Nov 2026</span>
+        <blockquote>“Represent tasks, owners, dependencies, and status <mark>in a shared graph so agents can divide work and respond to updates.</mark>”</blockquote>
+        <span class="so"><b>So:</b> Lanes is that shared graph, used at the moment it matters: before the edit.</span></div>
+    </div>
+  </section>
+
+  <section class="section" id="relate">
+    <p class="label">Why it had to be Relate</p>
+    <h2>A graph question, asked by every agent, before every edit.</h2>
+    <p class="lead2">"Did another agent just change something this edit uses?" is a question about connections, which makes it a graph question. And it has to be answered in under a second, by several agents at once, on a laptop, with nothing to install. That combination is exactly what Relate is built for.</p>
+    <div class="whys">
+      <div class="wy"><span class="n">01</span><h3>One graph that every agent can ask</h3>
+        <p>A single <code>relate serve</code> process speaks HTTP for the agents' hooks, MCP so the agents themselves can ask questions, and Bolt for Neo4j tools. It's one binary with no server to set up, so it can sit in front of every edit.</p>
+        <span class="feat">relate serve</span><span class="feat">HTTP</span><span class="feat">MCP</span><span class="feat">Bolt</span>
+        <div class="proof"><b>&lt;1 s</b><span>to check an edit against the shared graph (15 to 60 ms on Linux in CI)</span></div></div>
+      <div class="wy"><span class="n">02</span><h3>Real transactions, so two agents can't both win</h3>
+        <p>When two agents try to claim the same piece of code at the same moment, Relate commits one and refuses the other. Checking a claim and then writing it, without a transaction, can't promise that. We raced 8 agents for one claim, 100 times.</p>
+        <span class="feat">transactions</span><span class="feat">uniqueness constraint</span>
+        <div class="proof"><b class="hl">0 of 100</b><span>double claims with Relate, against 100 of 100 when the claim is checked, then written, with no transaction</span></div></div>
+      <div class="wy"><span class="n">03</span><h3>The rule is one short Cypher query</h3>
+        <p>"Agent A uses something agent B changed" is a single path in the graph. If two agents are waiting on each other, that's a cycle, and one more query finds it. The whole rule is a short file you can read: <code>rules/collisions.cypher</code>.</p>
+        <span class="feat">Cypher</span><span class="feat">paths</span><span class="feat">cycles</span>
+        <div class="proof"><b>1 path</b><span>no hand-written graph code, no locking code</span></div></div>
+      <div class="wy"><span class="n">04</span><h3>Proof you can open yourself</h3>
+        <p>We replayed 980 real pull requests from Relate's history into one file, <code>lanes.rl</code>. Anyone can open it with the plain <code>relate</code> tool and check our numbers. The same graph is running in this page right now, through Relate's WebAssembly build.</p>
+        <span class="feat">single .rl file</span><span class="feat">WebAssembly</span><span class="feat">directory store</span>
+        <div class="proof"><b class="hl">3 of 3</b><span>real breaks in Relate's history caught before the edit</span></div></div>
+    </div>
+    <div class="cmp window">
+      <table>
+        <thead><tr><th style="padding-left:16px">Approach</th><th>Stops the rename break?</th><th>When?</th><th>Pull request pairs it interrupts</th></tr></thead>
+        <tbody>
+          <tr><td style="padding-left:16px">Separate copies (worktrees)</td><td class="no">No</td><td>never</td><td>0, and the break gets through</td></tr>
+          <tr><td style="padding-left:16px">Lock whole files</td><td>Only when both edits are in the same file (true for these 3)</td><td>before the edit</td><td>10.1%</td></tr>
+          <tr><td style="padding-left:16px">Merge queue or CI</td><td>Yes</td><td>after the work is done</td><td>every failed merge is rework</td></tr>
+          <tr class="us"><td>Lanes on Relate</td><td class="yes">Yes, 3 of 3</td><td><b>before the edit is written</b></td><td><b>1.2%</b></td></tr>
+        </tbody>
+      </table>
+    </div>
+  </section>
+
+  <div class="divider"></div>
+  <section class="section" style="padding-top:70px;padding-bottom:20px">
+    <p class="label">The real history</p>
+    <h2>Three times it broke Relate. Lanes would have caught all three.</h2>
+    <p class="lead2">Below, Relate is running inside your browser on its own project history. Pick a pair: on the left is what git did, and on the right is where Lanes would have paused the agent.</p>
+  </section>
 
   <section class="window" id="replay" aria-label="Replay of Relate's pull requests">
     <div class="bar"><div class="dots"><i></i><i></i><i></i></div><div class="addr">relatedb/relate · pull requests</div><div class="st" id="graphsize"></div></div>
@@ -776,6 +966,59 @@ document.getElementById("theme").addEventListener("click", e => {
 const onScroll = () => document.body.classList.toggle("scrolled", scrollY > 40);
 addEventListener("scroll", onScroll, { passive: true }); onScroll();
 boot();
+</script>
+<script>
+(() => {
+  const $ = id => document.getElementById(id);
+  const fA = $("fA"), fB = $("fB"), bar = $("sMerge"), icon = $("sIcon"), mt = $("sMt"), ms = $("sMs"), cap = $("sCap"), step = $("sStep");
+  const reduce = matchMedia("(prefers-reduced-motion: reduce)").matches;
+  let withLanes = false, timers = [], started = false;
+
+  const common = [
+    [0, () => { say(1, "Two agents start work on the same project, each on its own copy."); }],
+    [900, () => add(fA, "Reads the search code and plans a new route.")],
+    [1700, () => add(fB, "Spots a confusing name: <code>RouteSink</code>.")],
+    [2900, () => { say(2, "Agent B renames RouteSink to MatchedSink, everywhere it's used today."); add(fB, "Renames <code>RouteSink</code> → <code>MatchedSink</code> in every file that uses it.") }],
+    [4100, () => add(fB, "<span class='tick'>✓</span>Its own tests pass.")],
+  ];
+  const without = [
+    [5500, () => { say(3, "Agent A, on its own copy, writes new code that still says RouteSink. It can't see B's rename."); add(fA, "Writes new code: <code>out: &amp;mut RouteSink</code>") }],
+    [6800, () => add(fA, "<span class='tick'>✓</span>Its own tests pass.")],
+    [8200, () => { say(4, "Both are merged. Different lines, so git sees no conflict."); merge("", "↻", "Merging both into main…", "Different lines, so git reports no conflict.") }],
+    [9800, () => { say(5, "Main no longer builds. Someone has to stop and fix it. On Relate's own repo, that was pull request #155."); merge("bad", "✕", "Main is broken: cannot find type RouteSink", "Both agents passed. Together they broke the build, and a person has to clean it up.") }],
+  ];
+  const withL = [
+    [5500, () => { say(3, "Agent A is about to write code that uses RouteSink. Before the edit lands, Lanes asks the Relate graph: did another agent just change this?"); add(fA, "About to write: <code>out: &amp;mut RouteSink</code>") }],
+    [7000, () => { say(4, "Yes, so the edit is paused before it's written. A person sees why and picks Wait."); add(fA, "<strong>Paused by Lanes</strong>, before the edit was written.<span class='why'>Agent B just renamed <code>RouteSink</code> to <code>MatchedSink</code>. Git would merge both and main wouldn't build.</span><span class='ch'><span id='cW'>Wait for B</span><span>Let it through</span><span>Refuse</span></span>", "held") }],
+    [8600, () => { const w = $("cW"); w && w.classList.add("pick") }],
+    [9600, () => { merge("", "↻", "Agent B's work lands in main", "Agent A updates its copy to the new code."); add(fA, "Updates its copy, then writes <code>out: &amp;mut MatchedSink</code>.", "ok") }],
+    [11000, () => { say(5, "Main builds. Nothing to fix, and only about 1 in 85 pairs of changes ever gets paused."); merge("good", "✓", "Main builds. Nobody had to clean up.", "Lanes paused one edit for a few seconds, instead of breaking main for everyone.") }],
+  ];
+
+  function say(n, t) { step.textContent = `Step ${n} of 5`; cap.textContent = t; }
+  function add(feed, html, cls) { const d = document.createElement("div"); d.className = "ev" + (cls ? " " + cls : ""); d.innerHTML = html; feed.appendChild(d); requestAnimationFrame(() => requestAnimationFrame(() => d.classList.add("in"))); }
+  function merge(cls, i, t, s) { bar.className = "mergebar" + (cls ? " " + cls : ""); icon.textContent = i; mt.textContent = t; ms.textContent = s; }
+  function play() {
+    timers.forEach(clearTimeout); timers = []; fA.innerHTML = ""; fB.innerHTML = "";
+    merge("", "·", "Waiting for both agents to finish", "Then their work is merged into main, the shared copy everyone builds from.");
+    const seq = common.concat(withLanes ? withL : without);
+    seq.forEach(([t, f]) => timers.push(setTimeout(f, reduce ? 0 : t)));
+  }
+  function set(w) { withLanes = w; $("sNo").setAttribute("aria-pressed", !w); $("sYes").setAttribute("aria-pressed", w); play(); }
+  $("sNo").onclick = () => set(false);
+  $("sYes").onclick = () => set(true);
+  $("sReplay").onclick = play;
+
+  // start when visible; then nudge to "With Lanes"
+  const io = new IntersectionObserver(es => es.forEach(e => {
+    if (e.isIntersecting && !started) { started = true; play(); }
+  }), { threshold: .35 });
+  io.observe($("story"));
+
+  // highlight quotes as they scroll in
+  const qo = new IntersectionObserver(es => es.forEach(e => { if (e.isIntersecting) { e.target.classList.add("seen"); qo.unobserve(e.target); } }), { threshold: .6 });
+  document.querySelectorAll(".qc").forEach(q => qo.observe(q));
+})();
 </script>
 </body>
 </html>
